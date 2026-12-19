@@ -168,12 +168,12 @@ const originalWebsites = [
     // 游戏
     { id:"steam", name:"steam", url:"https://store.steampowered.com/", category:"游戏", icon:"", image:"./images/logos/steam.svg", color:"#ffffff", iconColor:"#ffffff", desc:"蒸汽平台" },
     { id:"4399", name:"4399", url:"https://www.4399.com/", category:"游戏", icon:"", image:"./images/logos/4399.png", color:"#74be1c", iconColor:"#ffffff", desc:"在线休闲小游戏平台" },
-    { id:"react-test", name:"反应测试中心", url:"https://lin060911.github.io/react/", category:"游戏", icon:"", image:"./images/react.png", color:"#1e1e1e", iconColor:"#ffffff", desc:"反应速度测试" },
-    { id:"1game", name:"来一把!", url:"https://lin060911.github.io/1game/", category:"游戏", icon:"", image:"./images/1game.png", color:"#4a69e5", iconColor:"#ffffff", desc:"简易双人battle小游戏" },
-    { id:"color-master", name:"色彩大师", url:"https://lin060911.github.io/color/", category:"游戏", icon:"", image:"./images/color.png", color:"#d86e7d", iconColor:"#ffffff", desc:"色差辨别挑战" },
-    { id:"demine", name:"反向扫雷", url:"https://lin060911.github.io/deMine/", category:"游戏", icon:"", image:"./images/bomb.png", color:"#6ae03f", iconColor:"#ffffff", desc:"逆向思维逻辑解密" },
-    { id:"danyu", name:"弹雨漫步", url:"https://lin060911.github.io/NS/", category:"游戏", icon:"", image:"./images/ns.png", color:"#2d2f47", iconColor:"#ffffff", desc:"轻量化肉鸽弹幕射击" },
-    { id:"tsense", name:"时间感测试", url:"https://lin060911.github.io/tSense/", category:"游戏", icon:"fa-solid fa-clock", image:"", color:"#3f87e0", iconColor:"#ffffff", desc:"人体内在时钟校准" },
+    { id:"react-test", name:"反应测试中心", url:"https://lin060911.github.io/react/", category:"游戏", icon:"", image:"./images/react.png", color:"#1e1e1e", iconColor:"#ffffff", desc:"反应速度测试", personal: true },
+    { id:"1game", name:"来一把!", url:"https://lin060911.github.io/1game/", category:"游戏", icon:"", image:"./images/1game.png", color:"#4a69e5", iconColor:"#ffffff", desc:"双人battle小游戏", personal: true },
+    { id:"color-master", name:"色彩大师", url:"https://lin060911.github.io/color/", category:"游戏", icon:"", image:"./images/color.png", color:"#d86e7d", iconColor:"#ffffff", desc:"色差辨别挑战", personal: true },
+    { id:"demine", name:"反向扫雷", url:"https://lin060911.github.io/deMine/", category:"游戏", icon:"", image:"./images/bomb.png", color:"#6ae03f", iconColor:"#ffffff", desc:"逆向思维逻辑解密", personal: true },
+    { id:"danyu", name:"弹雨漫步", url:"https://lin060911.github.io/NS/", category:"游戏", icon:"", image:"./images/ns.png", color:"#2d2f47", iconColor:"#ffffff", desc:"轻量化肉鸽弹幕射击", personal: true },
+    { id:"tsense", name:"时间感测试", url:"https://lin060911.github.io/tSense/", category:"游戏", icon:"fa-solid fa-clock", image:"", color:"#3f87e0", iconColor:"#ffffff", desc:"人体内在时钟校准", personal: true },
 
 ];
 
@@ -186,8 +186,12 @@ const categoryTabs = document.getElementById('categoryTabs');
 const searchInput = document.getElementById('searchInput');
 const searchSuggestions = document.getElementById('searchSuggestions');
 const quickSitesEl = document.getElementById('quickSites');
+const worksShowcaseEl = document.getElementById('worksShowcase');
+const worksToggle = document.getElementById('worksToggle');
+const worksGridEl = document.getElementById('worksGrid');
 const searchSubmitBtn = document.getElementById('searchSubmit');
 const addSiteBtn = document.getElementById('addSiteBtn');
+const cancelEditBtn = document.getElementById('cancelEditBtn');
 const siteNameInput = document.getElementById('siteName');
 const siteUrlInput = document.getElementById('siteUrl');
 const siteCategorySelect = document.getElementById('siteCategorySelect');
@@ -221,6 +225,7 @@ let selectedIcon = null;
 let selectedIconColor = '#ffffff';
 let selectedBgColor = '#4a6de5';
 let editingSiteId = null;
+let editingBaseIcon = '';
 let suggestionIndex = -1;
 let currentSite = null;
 
@@ -294,11 +299,20 @@ function saveCustom() { localStorage.setItem('customWebsites', JSON.stringify(cu
 function savePinned() { localStorage.setItem('pinnedSites', JSON.stringify(pinnedSites)); }
 function saveDeleted() { localStorage.setItem('deletedSites', JSON.stringify(deletedIds)); }
 
+function escapeHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 let toastTimer;
 function showToast(msg, type = 'info') {
     toast.className = `toast ${type}`;
     const iconMap = { success: 'fa-check-circle', error: 'fa-times-circle', info: 'fa-info-circle', warning: 'fa-exclamation-triangle' };
-    toast.innerHTML = `<i class="fas ${iconMap[type] || iconMap.info}"></i> ${msg}`;
+    toast.innerHTML = `<i class="fas ${iconMap[type] || iconMap.info}"></i> ${escapeHtml(msg)}`;
     toast.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
@@ -469,7 +483,7 @@ function activateSuggestion() {
 
 function getAvailableCategories() {
     const set = new Set();
-    getAvailableWebsites().forEach(site => set.add(site.category));
+    getDirectoryWebsites().forEach(site => set.add(site.category));
     PRESET_CATEGORIES.forEach(cat => set.add(cat));
     return Array.from(set).sort((a, b) => {
         const aIdx = PRESET_CATEGORIES.indexOf(a);
@@ -482,7 +496,8 @@ function getAvailableCategories() {
 }
 
 function populateCategorySelect(selectedValue) {
-    const currentVal = selectedValue || siteCategorySelect.value || '';
+    const hasSelectedArg = selectedValue !== undefined;
+    const currentVal = hasSelectedArg ? (selectedValue || '') : (siteCategorySelect.value || '');
     const cats = getAvailableCategories();
 
     let extraVal = '';
@@ -561,8 +576,14 @@ function getSelectedCategory() {
     return siteCategorySelect.value.trim() || '其他';
 }
 
+function getPreviewIconClass() {
+    if (selectedIcon) return selectedIcon.icon;
+    if (editingSiteId && editingBaseIcon) return editingBaseIcon;
+    return PRESET_ICONS[0].icon;
+}
+
 function updateLivePreview() {
-    const iconClass = selectedIcon ? selectedIcon.icon : 'fas fa-icons';
+    const iconClass = getPreviewIconClass();
     const iconHTML = `<i class="${iconClass}"></i>`;
     const previewStyle = `background:${selectedBgColor};color:${selectedIconColor}`;
     iconLivePreview.style.cssText = previewStyle;
@@ -573,8 +594,14 @@ function updateLivePreview() {
         selectedIconName.textContent = selectedIcon.label;
         selectedIconName.classList.remove('placeholder');
         previewDesc.textContent = `${selectedIcon.label} · 图案${selectedIconColor} · 背景${selectedBgColor}`;
+    } else if (editingSiteId && editingBaseIcon) {
+        selectedIconName.textContent = '当前图标';
+        selectedIconName.classList.remove('placeholder');
+        previewDesc.textContent = `当前图标 · 图案${selectedIconColor} · 背景${selectedBgColor}`;
     } else {
-        previewDesc.textContent = '未选择图案';
+        selectedIconName.textContent = '默认图标（' + PRESET_ICONS[0].label + '）';
+        selectedIconName.classList.add('placeholder');
+        previewDesc.textContent = `默认图标 · 图案${selectedIconColor} · 背景${selectedBgColor}`;
     }
 }
 
@@ -674,7 +701,7 @@ function initIconPicker() {
 }
 
 document.addEventListener('contextmenu', (e) => {
-    const card = e.target.closest('.website-card, .quick-site');
+    const card = e.target.closest('.website-card, .quick-site, .work-card');
     if (card) {
         e.preventDefault();
         const siteId = card.dataset.id;
@@ -733,17 +760,20 @@ editSite.addEventListener('click', () => {
     siteCategoryInput.value = editCat;
     populateCategorySelect(editCat);
 
+    selectedIcon = null;
+    editingBaseIcon = currentSite.icon || '';
     if (currentSite.icon) {
         const found = PRESET_ICONS.find(p => p.icon === currentSite.icon);
-        if (found) { selectedIcon = found; selectedIconName.textContent = found.label; selectedIconName.classList.remove('placeholder'); }
+        if (found) selectedIcon = found;
     }
-    if (currentSite.iconColor) selectedIconColor = currentSite.iconColor;
-    if (currentSite.color) selectedBgColor = currentSite.color;
+    selectedIconColor = currentSite.iconColor || '#ffffff';
+    selectedBgColor = currentSite.color || '#4a6de5';
     syncColorUI();
     renderIconGrid();
-    updateLivePreview();
     editingSiteId = currentSite.id;
+    updateLivePreview();
     addSiteBtn.innerHTML = '<i class="fas fa-save"></i> 保存修改';
+    if (cancelEditBtn) cancelEditBtn.hidden = false;
     showToast('正在编辑，修改后点击保存', 'info');
     setPanelCollapsed(false);
     document.querySelector('.custom-site').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -753,14 +783,17 @@ editSite.addEventListener('click', () => {
 deleteSite.addEventListener('click', () => {
     if (!currentSite) return;
     if (confirm(`确定要删除「${currentSite.name}」吗？`)) {
+        const wasEditing = editingSiteId === currentSite.id;
         if (!deletedIds.includes(currentSite.id)) { deletedIds.push(currentSite.id); saveDeleted(); }
         customWebsites = customWebsites.filter(s => s.id !== currentSite.id);
         saveCustom();
         pinnedSites = pinnedSites.filter(s => s.id !== currentSite.id);
         savePinned();
+        if (wasEditing) resetAddForm();
         renderCategoryTabs();
         renderWebsites();
         renderQuickSites();
+        renderPersonalWorks();
         populateCategorySelect();
         contextMenu.classList.remove('show');
         showToast(`已删除「${currentSite.name}」`, 'success');
@@ -771,9 +804,14 @@ function getAvailableWebsites() {
     return [...originalWebsites, ...customWebsites].filter(site => !deletedIds.includes(site.id));
 }
 
+/* 「更多网站」目录不收录个人作品（个人作品只在页面底部独立展示） */
+function getDirectoryWebsites() {
+    return getAvailableWebsites().filter(site => !site.personal);
+}
+
 function getAllCategoriesRaw() {
     const set = new Set();
-    getAvailableWebsites().forEach(site => set.add(site.category));
+    getDirectoryWebsites().forEach(site => set.add(site.category));
     return Array.from(set);
 }
 
@@ -782,13 +820,13 @@ function getAllCategories() { return ['全部', ...getAllCategoriesRaw()]; }
 function renderCategoryTabs() {
     const categories = getAllCategories();
     categoryTabs.innerHTML = '';
-    const allSites = getAvailableWebsites();
+    const allSites = getDirectoryWebsites();
     categories.forEach(category => {
         const tab = document.createElement('div');
         tab.className = 'tab' + (category === currentCategory ? ' active' : '');
         tab.dataset.category = category;
         const count = category === '全部' ? allSites.length : allSites.filter(s => s.category === category).length;
-        tab.innerHTML = `${category}<span class="tab-count">${count}</span>`;
+        tab.innerHTML = `${escapeHtml(category)}<span class="tab-count">${count}</span>`;
         tab.addEventListener('click', () => {
             currentCategory = category;
             document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -797,6 +835,47 @@ function renderCategoryTabs() {
             showToast(`已切换到「${category}」分类`, 'info');
         });
         categoryTabs.appendChild(tab);
+    });
+}
+
+/* 个人作品独立展示区：读取带 personal 标记的站点，自动跟随删除 / 重置 */
+function renderPersonalWorks() {
+    if (!worksGridEl || !worksShowcaseEl) return;
+    const works = getAvailableWebsites().filter(site => site.personal);
+    worksGridEl.innerHTML = works.map(site => {
+        const iconColor = site.iconColor || '#ffffff';
+        const bgColor = site.color || '#4a6de5';
+        const safeName = escapeHtml(site.name);
+        const iconHtml = site.image
+            ? `<img src="${escapeHtml(site.image)}" alt="">`
+            : `<i class="${escapeHtml(site.icon || 'fas fa-globe')}"></i>`;
+        return `<a class="work-card" data-id="${escapeHtml(site.id)}" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(site.desc || site.name)}（右键可固定到常用栏）">
+            <span class="work-icon" style="background:${escapeHtml(bgColor)};color:${escapeHtml(iconColor)}">${iconHtml}</span>
+            <span class="work-info">
+                <span class="work-name">${safeName}</span>
+                <span class="work-desc">${escapeHtml(site.desc || '')}</span>
+            </span>
+            <i class="fas fa-arrow-up-right-from-square work-arrow" aria-hidden="true"></i>
+        </a>`;
+    }).join('');
+    worksShowcaseEl.hidden = works.length === 0;
+}
+
+/* 底部个人作品区：默认折叠，展开状态记在本地 */
+function initWorksToggle() {
+    if (!worksShowcaseEl || !worksToggle) return;
+    const label = worksToggle.querySelector('.works-toggle-label');
+    const apply = (open, persist) => {
+        worksShowcaseEl.classList.toggle('open', open);
+        worksToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (label) label.textContent = open ? '收起' : '展开';
+        if (persist) {
+            try { localStorage.setItem('worksExpanded', open ? 'true' : 'false'); } catch (e) { /* ignore */ }
+        }
+    };
+    apply(localStorage.getItem('worksExpanded') === 'true', false);
+    worksToggle.addEventListener('click', () => {
+        apply(!worksShowcaseEl.classList.contains('open'), true);
     });
 }
 
@@ -816,18 +895,18 @@ function renderQuickSites() {
         const iconColor = site.iconColor || '#ffffff';
         const bgColor = site.color || '#4a6de5';
         const iconHtml = site.image
-            ? `<img src="${site.image}" alt="">`
-            : (site.icon ? `<i class="${site.icon}"></i>` : '<i class="fas fa-globe"></i>');
-        return `<a class="quick-site" data-id="${site.id}" href="${site.url}" target="_blank" rel="noopener noreferrer" title="${site.desc || site.name}（右键可取消固定）">
-            <span class="quick-icon" style="background:${bgColor};color:${iconColor}">${iconHtml}</span>
-            <span class="quick-name">${site.name}</span>
+            ? `<img src="${escapeHtml(site.image)}" alt="">`
+            : (site.icon ? `<i class="${escapeHtml(site.icon)}"></i>` : '<i class="fas fa-globe"></i>');
+        return `<a class="quick-site" data-id="${escapeHtml(site.id)}" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(site.desc || site.name)}（右键可取消固定）">
+            <span class="quick-icon" style="background:${escapeHtml(bgColor)};color:${escapeHtml(iconColor)}">${iconHtml}</span>
+            <span class="quick-name">${escapeHtml(site.name)}</span>
         </a>`;
     }).join('');
 }
 
 function renderWebsites() {
     websitesGrid.innerHTML = '';
-    let allWebsites = getAvailableWebsites();
+    let allWebsites = getDirectoryWebsites();
     if (currentCategory !== '全部') allWebsites = allWebsites.filter(site => site.category === currentCategory);
     const searchTerm = searchInput.value.toLowerCase().trim();
     if (searchTerm) {
@@ -849,8 +928,9 @@ function renderWebsites() {
         card.rel = 'noopener noreferrer';
         const iconColor = site.iconColor || '#ffffff';
         const bgColor = site.color || '#4a6de5';
-        let iconHtml = site.image ? `<img src="${site.image}" alt="${site.name}">` : (site.icon ? `<i class="${site.icon}"></i>` : `<i class="fas fa-globe"></i>`);
-        card.innerHTML = `<div class="website-icon" style="background-color:${bgColor};color:${iconColor}">${iconHtml}</div><div class="website-name">${site.name}</div><div class="website-desc">${site.desc || ''}</div>`;
+        const safeName = escapeHtml(site.name);
+        let iconHtml = site.image ? `<img src="${escapeHtml(site.image)}" alt="${safeName}">` : (site.icon ? `<i class="${escapeHtml(site.icon)}"></i>` : `<i class="fas fa-globe"></i>`);
+        card.innerHTML = `<div class="website-icon" style="background-color:${escapeHtml(bgColor)};color:${escapeHtml(iconColor)}">${iconHtml}</div><div class="website-name">${safeName}</div><div class="website-desc">${escapeHtml(site.desc || '')}</div>`;
         websitesGrid.appendChild(card);
     });
 }
@@ -861,53 +941,177 @@ function resetAddForm() {
     siteDescInput.value = '';
     siteCategoryInput.value = '';
     populateCategorySelect('');
-    selectedIcon = null;
+    selectedIcon = PRESET_ICONS[0];
+    editingBaseIcon = '';
+    editingSiteId = null;
     selectedIconColor = '#ffffff';
     selectedBgColor = '#4a6de5';
     syncColorUI();
     renderIconGrid();
     updateLivePreview();
-    selectedIconName.textContent = '点击选择预设图标';
-    selectedIconName.classList.add('placeholder');
-    editingSiteId = null;
     addSiteBtn.innerHTML = '<i class="fas fa-plus"></i> 添加网站';
+    if (cancelEditBtn) cancelEditBtn.hidden = true;
+}
+
+/* 规范化网址：补全协议、转半角符号、校验主机名；返回 { url } 或 { error } */
+function normalizeSiteUrl(raw) {
+    let value = String(raw || '').trim();
+    if (!value) return { error: '请输入网站网址' };
+    value = value
+        .replace(/[\u200B-\u200D\uFEFF]/g, '')
+        .replace(/：/g, ':')
+        .replace(/／/g, '/')
+        .replace(/。/g, '.');
+
+    if (/^\/\//.test(value)) value = 'https:' + value;
+
+    if (!/^https?:\/\//i.test(value)) {
+        const schemeWithSlashes = value.match(/^([a-z][a-z0-9+.-]*):\/\//i);
+        if (schemeWithSlashes) {
+            return { error: '仅支持 http:// 或 https:// 开头的网址' };
+        }
+        if (/^(javascript|data|vbscript|file|mailto|tel|about|blob|ftp):/i.test(value)) {
+            return { error: '仅支持 http:// 或 https:// 开头的网址' };
+        }
+        value = 'https://' + value;
+    }
+
+    let url;
+    try { url = new URL(value); } catch (e) { return { error: '请输入有效的网址' }; }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        return { error: '仅支持 http:// 或 https:// 开头的网址' };
+    }
+    if (!url.hostname) return { error: '请输入有效的网址' };
+
+    const host = url.hostname;
+    /* IDN 会被 URL 转成 punycode，合法主机名只应包含字母数字、点、连字符、下划线或 IPv6 方括号 */
+    const isIpv6 = host.indexOf(':') !== -1 || /^\[/.test(host);
+    if (!isIpv6 && !/^[a-z0-9._-]+$/i.test(host)) return { error: '请输入有效的网址' };
+    const isLocal = host === 'localhost' || isIpv6 || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+    if (!isLocal && host.indexOf('.') === -1) {
+        return { error: '请输入完整的网址（如 https://example.com）' };
+    }
+
+    // 根路径去掉多余的结尾斜杠，保持与默认数据一致的写法
+    let href = url.href;
+    if (url.pathname === '/' && !url.search && !url.hash) href = href.replace(/\/$/, '');
+    return { url: href };
+}
+
+/* 用于判重的宽松键：忽略协议差异、末尾斜杠、www 前缀、锚点，大小写不敏感 */
+function getUrlCompareKey(rawUrl) {
+    try {
+        const u = new URL(String(rawUrl || '').trim());
+        const host = u.hostname.toLowerCase().replace(/^www\./, '');
+        const port = u.port ? ':' + u.port : '';
+        const path = u.pathname.replace(/\/+$/, '').toLowerCase();
+        return host + port + path + u.search;
+    } catch (e) {
+        return String(rawUrl || '').trim().toLowerCase();
+    }
+}
+
+function generateCustomId() {
+    let id;
+    do {
+        id = 'custom_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+    } while (getAvailableWebsites().some(s => s.id === id) || customWebsites.some(s => s.id === id));
+    return id;
 }
 
 function addOrEditCustomSite() {
-    const name = siteNameInput.value.trim();
-    const url = siteUrlInput.value.trim();
+    const name = siteNameInput.value.trim().replace(/\s+/g, ' ');
+    const rawUrl = siteUrlInput.value.trim();
     const category = getSelectedCategory();
-    const desc = siteDescInput.value.trim() || '自定义网站';
+    const desc = siteDescInput.value.trim();
 
-    if (!name || !url) { showToast('请输入网站名称和网址', 'error'); return; }
-    let fullUrl = url.startsWith('http://') || url.startsWith('https://') ? url : 'https://' + url;
-    try { new URL(fullUrl); } catch(e) { showToast('请输入有效的网址', 'error'); return; }
+    if (!name) { showToast('请输入网站名称', 'error'); siteNameInput.focus(); return; }
+    if (name.length > 30) { showToast('网站名称不能超过 30 个字符', 'error'); siteNameInput.focus(); return; }
+    if (!rawUrl) { showToast('请输入网站网址', 'error'); siteUrlInput.focus(); return; }
+
+    const parsed = normalizeSiteUrl(rawUrl);
+    if (parsed.error) {
+        showToast(parsed.error, 'error');
+        siteUrlInput.focus();
+        siteUrlInput.select();
+        return;
+    }
+    const fullUrl = parsed.url;
+
+    if (desc.length > 60) { showToast('网站描述不能超过 60 个字符', 'error'); siteDescInput.focus(); return; }
+    if (category.length > 12) { showToast('分类名称不能超过 12 个字符', 'error'); siteCategoryInput.focus(); return; }
+
+    const urlKey = getUrlCompareKey(fullUrl);
+    const duplicate = getAvailableWebsites().find(site =>
+        site.id !== editingSiteId && getUrlCompareKey(site.url) === urlKey
+    );
+    if (duplicate) {
+        showToast(`该网址已存在（「${duplicate.name}」）`, 'error');
+        siteUrlInput.focus();
+        siteUrlInput.select();
+        return;
+    }
+
+    const finalDesc = desc || '自定义网站';
+    const finalIcon = selectedIcon ? selectedIcon.icon : (editingSiteId && editingBaseIcon ? editingBaseIcon : PRESET_ICONS[0].icon);
 
     if (editingSiteId) {
         const idx = customWebsites.findIndex(s => s.id === editingSiteId);
-        if (idx !== -1) {
-            customWebsites[idx] = { ...customWebsites[idx], name, url: fullUrl, category, desc,
-                icon: selectedIcon ? selectedIcon.icon : customWebsites[idx].icon,
-                iconColor: selectedIconColor, color: selectedBgColor };
-            pinnedSites = pinnedSites.map(s => s.id === editingSiteId ? { ...customWebsites[idx] } : s);
-            saveCustom();
-            savePinned();
-            renderQuickSites();
-            showToast(`已更新「${name}」`, 'success');
+        if (idx === -1) {
+            showToast('要编辑的网站已不存在，已退出编辑', 'error');
+            resetAddForm();
+            return;
         }
-        renderCategoryTabs(); renderWebsites(); populateCategorySelect(); resetAddForm();
-    } else {
-        const customId = 'custom_' + btoa(unescape(encodeURIComponent(name + fullUrl))).replace(/[^a-zA-Z0-9]/g,'').slice(0,20) + '_' + Date.now();
-        const newSite = { id: customId, name, url: fullUrl, category, desc,
-            icon: selectedIcon ? selectedIcon.icon : 'fas fa-star',
-            iconColor: selectedIconColor, color: selectedBgColor, image: '' };
-        if (getAvailableWebsites().some(s => s.name === name && s.url === fullUrl)) { showToast('该网站已存在！', 'error'); return; }
-        deletedIds = deletedIds.filter(id => id !== customId); saveDeleted();
-        customWebsites.push(newSite); saveCustom();
-        showToast(`已添加「${name}」到「${category}」`, 'success');
-        renderCategoryTabs(); renderWebsites(); populateCategorySelect(); resetAddForm();
-        if (category !== currentCategory && category !== '全部') { currentCategory = category; renderCategoryTabs(); renderWebsites(); }
+        customWebsites[idx] = {
+            ...customWebsites[idx],
+            name,
+            url: fullUrl,
+            category,
+            desc: finalDesc,
+            icon: finalIcon,
+            image: customWebsites[idx].image || '',
+            iconColor: selectedIconColor,
+            color: selectedBgColor
+        };
+        pinnedSites = pinnedSites.map(s => s.id === editingSiteId ? { ...customWebsites[idx] } : s);
+        saveCustom();
+        savePinned();
+        renderCategoryTabs();
+        renderWebsites();
+        renderQuickSites();
+        resetAddForm();
+        if (category !== currentCategory && category !== '全部') {
+            currentCategory = category;
+            renderCategoryTabs();
+            renderWebsites();
+        }
+        showToast(`已更新「${name}」`, 'success');
+        return;
     }
+
+    const newSite = {
+        id: generateCustomId(),
+        name,
+        url: fullUrl,
+        category,
+        desc: finalDesc,
+        icon: finalIcon,
+        iconColor: selectedIconColor,
+        color: selectedBgColor,
+        image: ''
+    };
+    customWebsites.push(newSite);
+    saveCustom();
+    renderCategoryTabs();
+    renderWebsites();
+    renderQuickSites();
+    resetAddForm();
+    if (category !== currentCategory && category !== '全部') {
+        currentCategory = category;
+        renderCategoryTabs();
+        renderWebsites();
+    }
+    showToast(`已添加「${name}」到「${category}」`, 'success');
 }
 
 function initTheme() {
@@ -1013,11 +1217,14 @@ function init() {
     initTheme();
     initSearchEngine();
     initIconPicker();
+    resetAddForm();
     initCollapsiblePanel();
     initCategoryCombo();
     renderCategoryTabs();
     renderWebsites();
     renderQuickSites();
+    renderPersonalWorks();
+    initWorksToggle();
     initHomeDirectory();
 
     engineTrigger.addEventListener('click', (e) => { e.stopPropagation(); toggleEngineMenu(); });
@@ -1069,6 +1276,20 @@ function init() {
     });
 
     addSiteBtn.addEventListener('click', addOrEditCustomSite);
+    if (cancelEditBtn) {
+        cancelEditBtn.addEventListener('click', () => {
+            resetAddForm();
+            showToast('已取消编辑', 'info');
+        });
+    }
+    [siteNameInput, siteUrlInput, siteDescInput].forEach(input => {
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.isComposing) {
+                e.preventDefault();
+                addOrEditCustomSite();
+            }
+        });
+    });
     resetBtn.addEventListener('click', resetAllData);
 
     document.addEventListener('scroll', () => {
