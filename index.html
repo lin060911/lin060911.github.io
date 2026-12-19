@@ -9,137 +9,204 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <canvas id="bgCanvas" aria-hidden="true"></canvas>
+
     <div class="container">
         <header>
-            <div class="logo">
+            <div class="header-actions">
+                <div class="bg-picker">
+                    <div class="bg-toggle" id="bgToggle" role="button" tabindex="0" title="背景效果" aria-haspopup="true" aria-expanded="false">
+                        <i class="fas fa-palette"></i>
+                    </div>
+                    <div class="bg-panel" id="bgPanel" role="menu" aria-label="背景效果">
+                        <div class="bg-panel-title">背景效果</div>
+                        <div class="bg-options" id="bgOptions">
+                            <button type="button" class="bg-option" data-scene="none" role="menuitemradio">
+                                <span class="bg-swatch swatch-none"></span>
+                                <span class="bg-name">浅色</span>
+                                <i class="fas fa-check bg-check"></i>
+                            </button>
+                            <button type="button" class="bg-option" data-scene="dark" role="menuitemradio">
+                                <span class="bg-swatch swatch-dark"></span>
+                                <span class="bg-name">深色</span>
+                                <i class="fas fa-check bg-check"></i>
+                            </button>
+                            <button type="button" class="bg-option" data-scene="aurora" role="menuitemradio">
+                                <span class="bg-swatch swatch-aurora"></span>
+                                <span class="bg-name">极光</span>
+                                <i class="fas fa-check bg-check"></i>
+                            </button>
+                            <button type="button" class="bg-option" data-scene="silk" role="menuitemradio">
+                                <span class="bg-swatch swatch-silk"></span>
+                                <span class="bg-name">丝绸</span>
+                                <i class="fas fa-check bg-check"></i>
+                            </button>
+                            <button type="button" class="bg-option" data-scene="fog" role="menuitemradio">
+                                <span class="bg-swatch swatch-fog"></span>
+                                <span class="bg-name">烟雾</span>
+                                <i class="fas fa-check bg-check"></i>
+                            </button>
+                            <button type="button" class="bg-option" data-scene="ripple" role="menuitemradio">
+                                <span class="bg-swatch swatch-ripple"></span>
+                                <span class="bg-name">波纹</span>
+                                <i class="fas fa-check bg-check"></i>
+                            </button>
+                            <button type="button" class="bg-option" data-scene="moon" role="menuitemradio">
+                                <span class="bg-swatch swatch-moon"></span>
+                                <span class="bg-name">月夜</span>
+                                <i class="fas fa-check bg-check"></i>
+                            </button>
+                            <button type="button" class="bg-option" data-scene="latent" role="menuitemradio">
+                                <span class="bg-swatch swatch-latent"></span>
+                                <span class="bg-name">隐现</span>
+                                <i class="fas fa-check bg-check"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="btn-clear" id="resetBtn" title="重置所有数据">
+                    <i class="fas fa-rotate-left"></i>
+                </div>
+            </div>
+        </header>
+
+        <section class="hero">
+            <div class="hero-brand">
                 <div class="logo-icon">
                     <i class="fas fa-compass"></i>
                 </div>
                 <h1>网站导航</h1>
             </div>
-            <div class="header-actions">
-                <div class="btn-clear" id="resetBtn" title="重置所有数据">
-                    <i class="fas fa-rotate-left"></i>
-                </div>
-                <div class="theme-toggle" id="themeToggle">
-                    <i class="fas fa-moon"></i>
-                </div>
-            </div>
-        </header>
-        
-        <div class="search-container">
-            <div class="search-bar" id="searchBar">
-                <div class="engine-dropdown" id="engineDropdown">
-                    <button type="button" class="engine-trigger" id="engineTrigger">
-                        <img class="engine-trigger-icon" id="engineTriggerIcon" src="" alt="">
-                        <span class="engine-trigger-name" id="engineTriggerName"></span>
-                        <i class="fas fa-chevron-down engine-trigger-chevron"></i>
+            <p class="hero-sub">搜索网站或关键词</p>
+
+            <div class="search-container">
+                <div class="search-bar" id="searchBar">
+                    <div class="engine-dropdown" id="engineDropdown">
+                        <button type="button" class="engine-trigger" id="engineTrigger">
+                            <img class="engine-trigger-icon" id="engineTriggerIcon" src="" alt="">
+                            <span class="engine-trigger-name" id="engineTriggerName"></span>
+                            <i class="fas fa-chevron-down engine-trigger-chevron"></i>
+                        </button>
+                        <div class="engine-menu" id="engineMenu"></div>
+                    </div>
+
+                    <input type="text" id="searchInput" placeholder="搜索网站，或输入关键词用引擎搜索 (Enter)">
+
+                    <span class="clear-search" id="clearSearch" role="button" tabindex="0" title="清空" aria-label="清空搜索"><i class="fas fa-times"></i></span>
+
+                    <button type="button" class="search-submit" id="searchSubmit" title="搜索" aria-label="搜索">
+                        <i class="fas fa-search"></i>
                     </button>
-                    <div class="engine-menu" id="engineMenu"></div>
+
+                    <div class="search-suggestions" id="searchSuggestions"></div>
                 </div>
-
-                <input type="text" id="searchInput" placeholder="搜索网站，或输入关键词用引擎搜索 (Enter)">
-
-                <i class="fas fa-search search-icon"></i>
-                <span class="clear-search" id="clearSearch"><i class="fas fa-times"></i></span>
-
-                <div class="search-suggestions" id="searchSuggestions"></div>
             </div>
-        </div>
-        
-        <div class="category-tabs" id="categoryTabs"></div>
-        
-        <div class="websites-grid" id="websitesGrid"></div>
-        
-        <div class="custom-site">
-            <div class="custom-site-header" id="customHeader">
-                <h3><i class="fas fa-plus-circle"></i> 添加自定义网站</h3>
-                <i class="fas fa-chevron-down toggle-icon"></i>
-            </div>
-            <div class="custom-site-body" id="customBody">
-                <div class="form-row three-cols">
-                    <div class="input-group">
-                        <label for="siteName">网站名称 *</label>
-                        <input type="text" id="siteName" placeholder="例如：百度">
+
+            <div class="quick-sites" id="quickSites" aria-label="常用网站"></div>
+
+            <button type="button" class="browse-toggle" id="browseToggle" aria-expanded="false" aria-controls="directory">
+                <span class="browse-label">更多网站</span>
+                <i class="fas fa-chevron-down browse-chevron"></i>
+            </button>
+        </section>
+
+        <div class="directory" id="directory">
+            <div class="directory-inner">
+                <div class="category-tabs" id="categoryTabs"></div>
+
+                <div class="websites-grid" id="websitesGrid"></div>
+
+                <div class="custom-site">
+                    <div class="custom-site-header" id="customHeader">
+                        <h3><i class="fas fa-plus-circle"></i> 添加自定义网站</h3>
+                        <i class="fas fa-chevron-down toggle-icon"></i>
                     </div>
-                    <div class="input-group">
-                        <label for="siteUrl">网站网址 *</label>
-                        <input type="text" id="siteUrl" placeholder="https://www.baidu.com">
-                    </div>
-                    <div class="input-group">
-                        <label for="siteCategory">分类</label>
-                        <div class="category-input-group">
-                            <select id="siteCategorySelect" class="category-select"></select>
-                            <input type="text" id="siteCategoryInput" class="category-input" placeholder="或输入新分类">
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="form-row">
-                    <div class="input-group" style="flex:2; min-width: 200px;">
-                        <label for="siteDesc">描述（可选）</label>
-                        <input type="text" id="siteDesc" placeholder="一句话描述这个网站的功能">
-                    </div>
-                </div>
-                
-                <div class="icon-picker-container">
-                    <label style="display:block;margin-bottom:6px;font-weight:500;font-size:13px;color:var(--text-color);">选择图标（可选）</label>
-                    
-                    <div class="icon-live-preview">
-                        <span class="preview-label">预览：</span>
-                        <div class="preview-box" id="iconLivePreview" style="background:#e2e8f0;color:var(--text-secondary);">
-                            <i class="fas fa-icons"></i>
-                        </div>
-                        <span class="preview-label" id="previewDesc" style="margin-left:auto;color:var(--text-secondary);">未选择</span>
-                    </div>
-                    
-                    <div class="icon-picker-trigger" id="iconPickerTrigger">
-                        <div class="selected-icon-preview" id="selectedIconPreview" style="background:#e2e8f0;color:var(--text-secondary);">
-                            <i class="fas fa-icons"></i>
-                        </div>
-                        <span class="selected-icon-name placeholder" id="selectedIconName">点击选择预设图标</span>
-                        <i class="fas fa-chevron-down chevron"></i>
-                    </div>
-                    <div class="icon-picker-panel" id="iconPickerPanel">
-                        <div class="panel-section">
-                            <div class="panel-title">① 选择图案</div>
-                            <div class="icon-grid" id="iconGrid"></div>
-                        </div>
-                        <div class="panel-section">
-                            <div class="panel-title">② 图案颜色</div>
-                            <div class="color-picker-row" id="iconColorRow">
-                                <span class="row-label">图案颜色</span>
+                    <div class="custom-site-body" id="customBody">
+                        <div class="form-row three-cols">
+                            <div class="input-group">
+                                <label for="siteName">网站名称 *</label>
+                                <input type="text" id="siteName" placeholder="例如：百度">
+                            </div>
+                            <div class="input-group">
+                                <label for="siteUrl">网站网址 *</label>
+                                <input type="text" id="siteUrl" placeholder="https://www.baidu.com">
+                            </div>
+                            <div class="input-group">
+                                <label for="siteCategory">分类</label>
+                                <div class="category-input-group">
+                                    <select id="siteCategorySelect" class="category-select"></select>
+                                    <input type="text" id="siteCategoryInput" class="category-input" placeholder="或输入新分类">
+                                </div>
                             </div>
                         </div>
-                        <div class="panel-section">
-                            <div class="panel-title">③ 背景颜色</div>
-                            <div class="color-picker-row" id="bgColorRow">
-                                <span class="row-label">背景颜色</span>
+
+                        <div class="form-row">
+                            <div class="input-group" style="flex:2; min-width: 200px;">
+                                <label for="siteDesc">描述（可选）</label>
+                                <input type="text" id="siteDesc" placeholder="一句话描述这个网站的功能">
                             </div>
                         </div>
+
+                        <div class="icon-picker-container">
+                            <label style="display:block;margin-bottom:6px;font-weight:500;font-size:13px;color:var(--text-color);">选择图标（可选）</label>
+
+                            <div class="icon-live-preview">
+                                <span class="preview-label">预览：</span>
+                                <div class="preview-box" id="iconLivePreview" style="background:#e2e8f0;color:var(--text-secondary);">
+                                    <i class="fas fa-icons"></i>
+                                </div>
+                                <span class="preview-label" id="previewDesc" style="margin-left:auto;color:var(--text-secondary);">未选择</span>
+                            </div>
+
+                            <div class="icon-picker-trigger" id="iconPickerTrigger">
+                                <div class="selected-icon-preview" id="selectedIconPreview" style="background:#e2e8f0;color:var(--text-secondary);">
+                                    <i class="fas fa-icons"></i>
+                                </div>
+                                <span class="selected-icon-name placeholder" id="selectedIconName">点击选择预设图标</span>
+                                <i class="fas fa-chevron-down chevron"></i>
+                            </div>
+                            <div class="icon-picker-panel" id="iconPickerPanel">
+                                <div class="panel-section">
+                                    <div class="panel-title">① 选择图案</div>
+                                    <div class="icon-grid" id="iconGrid"></div>
+                                </div>
+                                <div class="panel-section">
+                                    <div class="panel-title">② 图案颜色</div>
+                                    <div class="color-picker-row" id="iconColorRow">
+                                        <span class="row-label">图案颜色</span>
+                                    </div>
+                                </div>
+                                <div class="panel-section">
+                                    <div class="panel-title">③ 背景颜色</div>
+                                    <div class="color-picker-row" id="bgColorRow">
+                                        <span class="row-label">背景颜色</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-full" id="addSiteBtn">
+                            <i class="fas fa-plus"></i> 添加网站
+                        </button>
+
+                        <div class="custom-site-footer">
+                            <i class="fas fa-circle-info"></i>
+                            右键网站卡片可固定到常用栏 / 编辑 / 删除
+                        </div>
                     </div>
-                </div>
-                
-                <button class="btn btn-full" id="addSiteBtn">
-                    <i class="fas fa-plus"></i> 添加网站
-                </button>
-                
-                <div class="custom-site-footer">
-                    <i class="fas fa-circle-info"></i>
-                    右键网站卡片可进行置顶 / 编辑 / 删除操作
                 </div>
             </div>
         </div>
 
         <footer>
-            <p>网站导航 | 快速访问常用网站</p><br>
+            <p>网站导航 | 快速访问常用网站</p>
             <p>© L1Nzy 2026</p>
         </footer>
     </div>
 
     <div class="context-menu" id="contextMenu">
         <div class="context-menu-item" id="pinSite">
-            <i class="fas fa-thumbtack"></i> 置顶网站
+            <i class="fas fa-thumbtack"></i> 固定到常用栏
         </div>
         <div class="context-menu-item" id="editSite">
             <i class="fas fa-pen"></i> 编辑网站
@@ -152,5 +219,7 @@
     <div class="toast" id="toast"></div>
 
     <script src="app.js"></script>
+    <script src="webgl-bg.js"></script>
+    <script src="bg.js"></script>
 </body>
 </html>

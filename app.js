@@ -1,4 +1,4 @@
-const DATA_VERSION = '5';
+const DATA_VERSION = '11';
 
 const ENGINE_FALLBACK = {
     baidu: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M5 4h14v3l-5 2v3l5 2v3H5v-3l5-2V9L5 7z"/></svg>`,
@@ -8,10 +8,10 @@ const ENGINE_FALLBACK = {
 };
 
 const SEARCH_ENGINES = [
-    { name: '百度', key: 'baidu', url: 'https://www.baidu.com/s?wd={query}', icon: './images/baidu.png', color: '#f0f0f0', fallbackKey: 'baidu' },
-    { name: '必应', key: 'bing', url: 'https://www.bing.com/search?q={query}', icon: 'https://www.bing.com/favicon.ico', color: '#dff1ff', fallbackKey: 'bing' },
-    { name: '搜狗', key: 'sogou', url: 'https://www.sogou.com/web?query={query}', icon: 'https://www.sogou.com/favicon.ico', color: '#fff7e7', fallbackKey: 'sogou' },
-    { name: '360', key: '360', url: 'https://www.so.com/s?q={query}', icon: 'https://www.so.com/favicon.ico', color: '#e3fff0', fallbackKey: '360' },
+    { name: '百度', key: 'baidu', url: 'https://www.baidu.com/s?wd={query}', icon: './images/logos/baidu.png', color: '#f0f0f0', fallbackKey: 'baidu' },
+    { name: '必应', key: 'bing', url: 'https://www.bing.com/search?q={query}', icon: './images/logos/bing.png', color: '#dff1ff', fallbackKey: 'bing' },
+    { name: '搜狗', key: 'sogou', url: 'https://www.sogou.com/web?query={query}', icon: './images/logos/sogou.svg', color: '#ffffff', fallbackKey: 'sogou' },
+    { name: '360', key: '360', url: 'https://www.so.com/s?q={query}', icon: './images/logos/360.png', color: '#ffffff', fallbackKey: '360' },
 ];
 
 const PRESET_ICONS = [
@@ -78,7 +78,7 @@ const PRESET_ICONS = [
     { icon: 'fas fa-tree', label: '自然' },
 ];
 
-const PRESET_CATEGORIES = ['搜索引擎', '影音', 'AI', '社交', '社区', '购物', '学习', '工具', '开发', '游戏', '设计', '生活'];
+const PRESET_CATEGORIES = ['工具', 'AI', '影音', '社交', '阅读', '购物', '学习', '生活', '开发', '游戏'];
 
 const COLOR_PALETTE = [
     { hex: '#FFFFFF', name: '白' },
@@ -104,44 +104,80 @@ const COLOR_PALETTE = [
 ];
 
 const originalWebsites = [
-    { id:"baidu",name:"百度",url:"https://www.baidu.com",category:"搜索引擎",icon:"",image:"./images/baidu.png",color:"#ffffff",iconColor:"#ffffff",desc:"中文搜索引擎" },
-    { id:"sogou",name:"搜狗",url:"https://www.sogou.com",category:"搜索引擎",icon:"",image:"./images/sg.png",color:"#ffffff",iconColor:"#ffffff",desc:"综合搜索引擎" },
-    { id:"bilibili",name:"Bilibili",url:"https://www.bilibili.com",category:"影音",icon:"fa-brands fa-bilibili",image:"",color:"#FB7299",iconColor:"#ffffff",desc:"视频弹幕网站" },
-    { id:"douyin",name:"抖音",url:"https://www.douyin.com",category:"影音",icon:"fa-brands fa-tiktok",image:"",color:"#000000",iconColor:"#ffffff",desc:"短视频平台" },
-    { id:"qqmusic",name:"QQ音乐",url:"https://y.qq.com",category:"影音",icon:"",image:"./images/qqyy.png",color:"#ffffff",iconColor:"#ffffff",desc:"腾讯旗下音乐平台" },
-    { id:"netease-music",name:"网易云音乐",url:"https://music.163.com",category:"影音",icon:"",image:"./images/wyy.png",color:"#ff4b4b",iconColor:"#ffffff",desc:"在线音乐平台" },
-    { id:"kugou",name:"酷狗音乐",url:"https://www.kugou.com",category:"影音",icon:"",image:"./images/kgyy.png",color:"#3a8fff",iconColor:"#ffffff",desc:"在线音乐播放平台" },
-    { id:"iqiyi",name:"爱奇艺",url:"https://www.iqiyi.com",category:"影音",icon:"",image:"./images/iqiyi.png",color:"#ffffff",iconColor:"#ffffff",desc:"综合视频平台" },
-    { id:"tencent-video",name:"腾讯视频",url:"https://v.qq.com",category:"影音",icon:"",image:"./images/txsp.png",color:"#ffffff",iconColor:"#ffffff",desc:"腾讯旗下视频平台" },
-    { id:"youku",name:"优酷",url:"https://youku.com",category:"影音",icon:"",image:"./images/yksp.png",color:"#ffffff",iconColor:"#ffffff",desc:"阿里旗下视频平台" },
-    { id:"huya",name:"虎牙",url:"https://www.huya.com",category:"影音",icon:"",image:"./images/huya.png",color:"#ffffff",iconColor:"#ffffff",desc:"游戏直播平台" },
-    { id:"deepseek",name:"deepseek",url:"https://www.deepseek.com/",category:"AI",icon:"",image:"./images/deepseek.png",color:"#ffffff",iconColor:"#ffffff",desc:"探索未至之境" },
-    { id:"doubao",name:"豆包",url:"https://www.doubao.com/",category:"AI",icon:"",image:"./images/doubao.png",color:"#ffffff",iconColor:"#ffffff",desc:"字节旗下AI助手" },
-    { id:"yuanbao",name:"元宝",url:"https://yuanbao.tencent.com",category:"AI",icon:"",image:"./images/yuanbao.png",color:"#ffffff",iconColor:"#ffffff",desc:"腾讯旗下AI助手" },
-    { id:"kimi",name:"kimi",url:"https://www.kimi.com",category:"AI",icon:"",image:"./images/kimi.png",color:"#000000",iconColor:"#ffffff",desc:"持续处理复杂任务" },
-    { id:"wechat",name:"微信",url:"https://wx.qq.com",category:"社交",icon:"fa-brands fa-weixin",image:"",color:"#07C160",iconColor:"#ffffff",desc:"即时通讯应用" },
-    { id:"weibo",name:"微博",url:"https://weibo.com",category:"社交",icon:"fa-brands fa-weibo",image:"",color:"#DF2029",iconColor:"#ffffff",desc:"社交媒体平台" },
-    { id:"zhihu",name:"知乎",url:"https://www.zhihu.com",category:"社区",icon:"fa-brands fa-zhihu",image:"",color:"#0084FF",iconColor:"#ffffff",desc:"问答社区" },
-    { id:"xiaohongshu",name:"小红书",url:"https://www.xiaohongshu.com",category:"社区",icon:"",image:"./images/xhs.png",color:"#FE2C55",iconColor:"#ffffff",desc:"生活方式社区" },
-    { id:"taobao",name:"淘宝/天猫",url:"https://www.taobao.com",category:"购物",icon:"",image:"./images/taobao.png",color:"#fc7637",iconColor:"#ffffff",desc:"网络购物平台" },
-    { id:"jd",name:"京东",url:"https://www.jd.com",category:"购物",icon:"",image:"./images/jd.png",color:"#ff2e2e",iconColor:"#ffffff",desc:"综合购物网站" },
-    { id:"chaoxing",name:"超星学习通",url:"https://www.chaoxing.com",category:"学习",icon:"",image:"./images/xxt.png",color:"#ff3030",iconColor:"#ffffff",desc:"在线学习平台" },
-    { id:"wps",name:"WPS Office",url:"https://www.wps.cn",category:"工具",icon:"fa-solid fa-file-word",image:"",color:"#2B52DF",iconColor:"#ffffff",desc:"办公文档在线协作" },
-    { id:"baidu-pan",name:"百度网盘",url:"https://pan.baidu.com",category:"工具",icon:"",image:"./images/bdwp.png",color:"#ffffff",iconColor:"#ffffff",desc:"云存储与文件分享" },
-    { id:"tencent-pan",name:"腾讯企业网盘",url:"https://pan.tencent.com",category:"工具",icon:"",image:"./images/txy.png",color:"#ffffff",iconColor:"#ffffff",desc:"腾讯云存储服务" },
-    { id:"dingtalk",name:"钉钉",url:"https://www.dingtalk.com",category:"工具",icon:"",image:"./images/dd.png",color:"#ffffff",iconColor:"#ffffff",desc:"企业级通讯工具" },
-    { id:"wechat-work",name:"企业微信",url:"https://work.weixin.qq.com",category:"工具",icon:"",image:"./images/qywx.png",color:"#ffffff",iconColor:"#ffffff",desc:"企业级办公沟通工具" },
-    { id:"github",name:"GitHub",url:"https://github.com",category:"开发",icon:"fa-brands fa-github",image:"",color:"#333333",iconColor:"#ffffff",desc:"代码托管平台" },
-    { id:"oschina",name:"开源中国",url:"https://www.oschina.net",category:"开发",icon:"fa-solid fa-code",image:"",color:"#F08047",iconColor:"#ffffff",desc:"中文开源社区" },
-    { id:"steam",name:"steam",url:"https://store.steampowered.com/",category:"游戏",icon:"fa-brands fa-steam",image:"",color:"#062f9e",iconColor:"#ffffff",desc:"蒸汽平台" },
-    { id:"4399",name:"4399",url:"https://www.4399.com/",category:"游戏",icon:"fa-solid fa-gamepad",image:"",color:"#6aa93f",iconColor:"#ffffff",desc:"在线休闲小游戏平台" },
-    { id:"react-test",name:"反应测试中心",url:"https://lin060911.github.io/react/",category:"游戏",icon:"",image:"./images/react.png",color:"#1e1e1e",iconColor:"#ffffff",desc:"反应速度测试" },
-    { id:"1game",name:"来一把!",url:"https://lin060911.github.io/1game/",category:"游戏",icon:"",image:"./images/1game.png",color:"#4a69e5",iconColor:"#ffffff",desc:"简易双人battle小游戏" },
-    { id:"color-master",name:"色彩大师",url:"https://lin060911.github.io/color/",category:"游戏",icon:"",image:"./images/color.png",color:"#d86e7d",iconColor:"#ffffff",desc:"色差辨别挑战" },
-    { id:"demine",name:"反向扫雷",url:"https://lin060911.github.io/deMine/",category:"游戏",icon:"",image:"./images/bomb.png",color:"#6ae03f",iconColor:"#ffffff",desc:"逆向思维逻辑解密" },
-    { id:"demine",name:"弹雨漫游",url:"https://lin060911.github.io/NS/",category:"游戏",icon:"",image:"./images/ns.png",color:"#2d2f47",iconColor:"#ffffff",desc:"轻量化肉鸽弹幕射击" },
-    { id:"tsense",name:"时间感测试",url:"https://lin060911.github.io/tSense/",category:"游戏",icon:"fa-solid fa-clock",image:"",color:"#3f87e0",iconColor:"#ffffff",desc:"人体内在时钟校准" },
+    // 工具
+    { id:"baidu", name:"百度", url:"https://www.baidu.com", category:"工具", icon:"", image:"./images/logos/baidu.png", color:"#e7eefd", iconColor:"#ffffff", desc:"中文搜索引擎" },
+    { id:"bing", name:"必应", url:"https://www.bing.com", category:"工具", icon:"", image:"./images/logos/bing.png", color:"#ffffff", iconColor:"#ffffff", desc:"微软搜索引擎" },
+    { id:"wps", name:"WPS Office", url:"https://www.wps.cn", category:"工具", icon:"", image:"./images/logos/wps.png", color:"#ffffff", iconColor:"#ffffff", desc:"办公文档在线协作" },
+    { id:"baidu-pan", name:"百度网盘", url:"https://pan.baidu.com", category:"工具", icon:"", image:"./images/logos/baidu-pan.png", color:"#e4f0fd", iconColor:"#ffffff", desc:"云存储与文件分享" },
+    { id:"tencent-docs", name:"腾讯文档", url:"https://docs.qq.com", category:"工具", icon:"", image:"./images/logos/tencent-docs.png", color:"#4578f6", iconColor:"#ffffff", desc:"在线文档与表格协作" },
+    { id:"quark", name:"夸克", url:"https://www.quark.cn", category:"工具", icon:"", image:"./images/logos/quark.png", color:"#ffffff", iconColor:"#ffffff", desc:"智能搜索与文件服务" },
+    { id:"amap", name:"高德地图", url:"https://www.amap.com", category:"工具", icon:"", image:"./images/logos/amap.png", color:"#cdf3e5", iconColor:"#ffffff", desc:"地图导航与路线规划" },
+    { id:"12306", name:"铁路12306", url:"https://www.12306.cn", category:"工具", icon:"", image:"./images/logos/12306.png", color:"#0eafe7", iconColor:"#ffffff", desc:"火车票查询与预订" },
+    { id:"alipay", name:"支付宝", url:"https://www.alipay.com", category:"工具", icon:"", image:"./images/logos/alipay.png", color:"#1370fd", iconColor:"#ffffff", desc:"移动支付与生活服务" },
+    { id:"dingtalk", name:"钉钉", url:"https://www.dingtalk.com", category:"工具", icon:"", image:"./images/logos/dingtalk.png", color:"#1c71ff", iconColor:"#ffffff", desc:"企业协同办公平台" },
+    { id:"wecom", name:"企业微信", url:"https://work.weixin.qq.com", category:"工具", icon:"", image:"./images/logos/wecom.png", color:"#ffffff", iconColor:"#ffffff", desc:"企业微信与客户联系" },
+    { id:"feishu", name:"飞书", url:"https://www.feishu.cn", category:"工具", icon:"", image:"./images/logos/feishu.png", color:"#ffffff", iconColor:"#3370ff", desc:"一站式协作办公平台" },
+    { id:"tinypng", name:"TinyPNG", url:"https://tinypng.com", category:"工具", icon:"", image:"./images/logos/tinypng.png", color:"#ffffff", iconColor:"#ffffff", desc:"在线无损压缩 PNG / JPG" },
+
+    // AI
+    { id:"deepseek", name:"DeepSeek", url:"https://www.deepseek.com/", category:"AI", icon:"", image:"./images/logos/deepseek.png", color:"#ffffff", iconColor:"#ffffff", desc:"深度求索 AI 助手" },
+    { id:"kimi", name:"Kimi", url:"https://www.kimi.com", category:"AI", icon:"", image:"./images/logos/kimi.png", color:"#3e3e3e", iconColor:"#ffffff", desc:"长文本 AI 助手" },
+
+    // 影音
+    { id:"bilibili", name:"Bilibili", url:"https://www.bilibili.com", category:"影音", icon:"", image:"./images/logos/bilibili.png", color:"#ff4f87", iconColor:"#ffffff", desc:"视频弹幕网站" },
+    { id:"douyin", name:"抖音", url:"https://www.douyin.com", category:"影音", icon:"", image:"./images/logos/douyin.png", color:"#0b0b16", iconColor:"#ffffff", desc:"短视频平台" },
+    { id:"netease-music", name:"网易云音乐", url:"https://music.163.com", category:"影音", icon:"", image:"./images/logos/netease-music.svg", color:"#ffffff", iconColor:"#ffffff", desc:"在线音乐平台" },
+    { id:"qqmusic", name:"QQ音乐", url:"https://y.qq.com", category:"影音", icon:"", image:"./images/logos/qqmusic.png", color:"#fbfdfd", iconColor:"#ffffff", desc:"腾讯旗下音乐平台" },
+    { id:"iqiyi", name:"爱奇艺", url:"https://www.iqiyi.com", category:"影音", icon:"", image:"./images/logos/iqiyi.png", color:"#45a69f", iconColor:"#ffffff", desc:"综合视频平台" },
+    { id:"tencent-video", name:"腾讯视频", url:"https://v.qq.com", category:"影音", icon:"", image:"./images/logos/tencent-video.png", color:"#ffffff", iconColor:"#ffffff", desc:"腾讯旗下视频平台" },
+
+    // 社交
+    { id:"wechat", name:"微信", url:"https://wx.qq.com", category:"社交", icon:"", image:"./images/logos/wechat.png", color:"#04d267", iconColor:"#ffffff", desc:"即时通讯应用" },
+    { id:"weibo", name:"微博", url:"https://weibo.com", category:"社交", icon:"", image:"./images/logos/weibo.png", color:"#ffe07c", iconColor:"#ffffff", desc:"社交媒体平台" },
+    { id:"zhihu", name:"知乎", url:"https://www.zhihu.com", category:"社交", icon:"", image:"./images/logos/zhihu.png", color:"#007dff", iconColor:"#ffffff", desc:"问答社区" },
+    { id:"xiaohongshu", name:"小红书", url:"https://www.xiaohongshu.com", category:"社交", icon:"", image:"./images/logos/xiaohongshu.png", color:"#ff2442", iconColor:"#ffffff", desc:"生活方式社区" },
+
+    // 阅读
+    { id:"douban", name:"豆瓣", url:"https://www.douban.com", category:"阅读", icon:"", image:"./images/logos/douban.png", color:"#06c112", iconColor:"#ffffff", desc:"书影音评分与兴趣小组" },
+    { id:"toutiao", name:"今日头条", url:"https://www.toutiao.com", category:"阅读", icon:"", image:"./images/logos/toutiao.png", color:"#ffcfcd", iconColor:"#ffffff", desc:"新闻资讯与热点" },
+
+    // 购物
+    { id:"taobao", name:"淘宝/天猫", url:"https://www.taobao.com", category:"购物", icon:"", image:"./images/logos/taobao.svg", color:"#ffffff", iconColor:"#ffffff", desc:"网络购物平台" },
+    { id:"jd", name:"京东", url:"https://www.jd.com", category:"购物", icon:"", image:"./images/logos/jd.png", color:"#f7407c", iconColor:"#ffffff", desc:"综合购物网站" },
+
+    // 学习
+    { id:"icourse163", name:"中国大学MOOC", url:"https://www.icourse163.org", category:"学习", icon:"", image:"./images/logos/icourse163.png", color:"#ffffff", iconColor:"#ffffff", desc:"名校在线课程" },
+    { id:"chaoxing", name:"超星学习通", url:"https://www.chaoxing.com", category:"学习", icon:"", image:"./images/logos/chaoxing.png", color:"#df2224", iconColor:"#ffffff", desc:"在线学习平台" },
+    { id:"open163", name:"网易公开课", url:"https://open.163.com", category:"学习", icon:"", image:"./images/logos/open163.png", color:"#d69b63", iconColor:"#ffffff", desc:"国内外名校公开课" },
+    { id:"wenku", name:"百度文库", url:"https://wenku.baidu.com", category:"学习", icon:"", image:"./images/logos/wenku.png", color:"#ffffff", iconColor:"#ffffff", desc:"文档资料与题库" },
+    { id:"wanfang", name:"万方数据", url:"https://www.wanfangdata.com.cn", category:"学习", icon:"", image:"./images/logos/wanfang.png", color:"#ffffff", iconColor:"#ffffff", desc:"学术期刊与学位论文" },
+    { id:"ncpssd", name:"国家哲学社会科学文献中心", url:"https://www.ncpssd.cn", category:"学习", icon:"", image:"./images/logos/ncpssd.png", color:"#ffffff", iconColor:"#ffffff", desc:"哲学社会科学文献资源" },
+
+    // 生活
+    { id:"ctrip", name:"携程", url:"https://www.ctrip.com", category:"生活", icon:"", image:"./images/logos/ctrip.png", color:"#1f78eb", iconColor:"#ffffff", desc:"机票酒店与旅行预订" },
+    { id:"meituan", name:"美团", url:"https://www.meituan.com", category:"生活", icon:"", image:"./images/logos/meituan.png", color:"#ffe41f", iconColor:"#ffffff", desc:"外卖团购与本地生活" },
+    { id:"weather", name:"中国天气网", url:"https://www.weather.com.cn", category:"生活", icon:"", image:"./images/logos/weather.png", color:"#ffffff", iconColor:"#ffffff", desc:"全国天气预报与气象预警" },
+
+    // 开发
+    { id:"github", name:"GitHub", url:"https://github.com", category:"开发", icon:"", image:"./images/logos/github.svg", color:"#ffffff", iconColor:"#ffffff", desc:"代码托管平台" },
+    { id:"mdn", name:"MDN", url:"https://developer.mozilla.org/zh-CN/", category:"开发", icon:"", image:"./images/logos/mdn.svg", color:"#ffffff", iconColor:"#ffffff", desc:"Web 开发权威文档" },
+    { id:"runoob", name:"菜鸟教程", url:"https://www.runoob.com", category:"开发", icon:"", image:"./images/logos/runoob.png", color:"#ffffff", iconColor:"#ffffff", desc:"编程基础教程" },
+    { id:"juejin", name:"稀土掘金", url:"https://juejin.cn", category:"开发", icon:"", image:"./images/logos/juejin.png", color:"#1e80ff", iconColor:"#ffffff", desc:"开发者技术社区" },
+    { id:"gitee", name:"Gitee", url:"https://gitee.com", category:"开发", icon:"", image:"./images/logos/gitee.svg", color:"#ffffff", iconColor:"#ffffff", desc:"国内代码托管平台" },
+
+    // 游戏
+    { id:"steam", name:"steam", url:"https://store.steampowered.com/", category:"游戏", icon:"", image:"./images/logos/steam.svg", color:"#ffffff", iconColor:"#ffffff", desc:"蒸汽平台" },
+    { id:"4399", name:"4399", url:"https://www.4399.com/", category:"游戏", icon:"", image:"./images/logos/4399.png", color:"#74be1c", iconColor:"#ffffff", desc:"在线休闲小游戏平台" },
+    { id:"react-test", name:"反应测试中心", url:"https://lin060911.github.io/react/", category:"游戏", icon:"", image:"./images/react.png", color:"#1e1e1e", iconColor:"#ffffff", desc:"反应速度测试" },
+    { id:"1game", name:"来一把!", url:"https://lin060911.github.io/1game/", category:"游戏", icon:"", image:"./images/1game.png", color:"#4a69e5", iconColor:"#ffffff", desc:"简易双人battle小游戏" },
+    { id:"color-master", name:"色彩大师", url:"https://lin060911.github.io/color/", category:"游戏", icon:"", image:"./images/color.png", color:"#d86e7d", iconColor:"#ffffff", desc:"色差辨别挑战" },
+    { id:"demine", name:"反向扫雷", url:"https://lin060911.github.io/deMine/", category:"游戏", icon:"", image:"./images/bomb.png", color:"#6ae03f", iconColor:"#ffffff", desc:"逆向思维逻辑解密" },
+    { id:"danyu", name:"弹雨漫步", url:"https://lin060911.github.io/NS/", category:"游戏", icon:"", image:"./images/ns.png", color:"#2d2f47", iconColor:"#ffffff", desc:"轻量化肉鸽弹幕射击" },
+    { id:"tsense", name:"时间感测试", url:"https://lin060911.github.io/tSense/", category:"游戏", icon:"fa-solid fa-clock", image:"", color:"#3f87e0", iconColor:"#ffffff", desc:"人体内在时钟校准" },
+
 ];
+
+const DEFAULT_PINNED_IDS = ['baidu', 'bilibili', 'zhihu', 'deepseek', 'github', 'taobao'];
 
 const originalIds = new Set(originalWebsites.map(s => s.id));
 
@@ -149,7 +185,8 @@ const websitesGrid = document.getElementById('websitesGrid');
 const categoryTabs = document.getElementById('categoryTabs');
 const searchInput = document.getElementById('searchInput');
 const searchSuggestions = document.getElementById('searchSuggestions');
-const themeToggle = document.getElementById('themeToggle');
+const quickSitesEl = document.getElementById('quickSites');
+const searchSubmitBtn = document.getElementById('searchSubmit');
 const addSiteBtn = document.getElementById('addSiteBtn');
 const siteNameInput = document.getElementById('siteName');
 const siteUrlInput = document.getElementById('siteUrl');
@@ -189,8 +226,10 @@ let currentSite = null;
 
 function migrateData() {
     const savedVersion = localStorage.getItem('dataVersion');
+    const versionChanged = savedVersion !== DATA_VERSION;
     let rawCustom = JSON.parse(localStorage.getItem('customWebsites')) || [];
-    let rawPinned = JSON.parse(localStorage.getItem('pinnedSites')) || [];
+    const pinnedStored = localStorage.getItem('pinnedSites');
+    let rawPinned = pinnedStored ? (JSON.parse(pinnedStored) || []) : null;
     let rawDeleted = JSON.parse(localStorage.getItem('deletedSites')) || [];
 
     rawCustom = rawCustom.map(site => {
@@ -215,8 +254,27 @@ function migrateData() {
             });
         }
     }
-    if (savedVersion !== DATA_VERSION) {
+    if (versionChanged) {
         deletedIds = deletedIds.filter(id => !originalIds.has(id));
+    }
+
+    const available = [...originalWebsites, ...rawCustom].filter(site => !deletedIds.includes(site.id));
+    const normalizePinned = (list) => {
+        const seen = new Set();
+        return (Array.isArray(list) ? list : []).map(p => {
+            const id = typeof p === 'string' ? p : (p && p.id);
+            if (!id || seen.has(id)) return null;
+            const site = available.find(s => s.id === id);
+            if (!site) return null;
+            seen.add(id);
+            return site;
+        }).filter(Boolean);
+    };
+
+    rawPinned = normalizePinned(rawPinned);
+    // 首次访问或版本升级后常用栏为空时，填入一组默认常用网站
+    if (!rawPinned.length && (pinnedStored === null || versionChanged)) {
+        rawPinned = DEFAULT_PINNED_IDS.map(id => available.find(s => s.id === id)).filter(Boolean);
     }
 
     localStorage.setItem('customWebsites', JSON.stringify(rawCustom));
@@ -273,7 +331,7 @@ function renderEngineDropdown() {
     SEARCH_ENGINES.forEach(engine => {
         const item = document.createElement('div');
         item.className = 'engine-menu-item' + (engine.key === currentEngine.key ? ' active' : '');
-        const imgHTML = `<img src="${engine.icon}" alt="${engine.name}" style="width:16px;height:16px;border-radius:3px;object-fit:cover;flex-shrink:0;">`;
+        const imgHTML = `<img src="${engine.icon}" alt="${engine.name}">`;
         item.innerHTML = `${imgHTML}<span style="flex:1;">${engine.name}</span><i class="fas fa-check engine-check"></i>`;
         const img = item.querySelector('img');
         img.addEventListener('error', function() {
@@ -281,10 +339,7 @@ function renderEngineDropdown() {
             const wrap = document.createElement('span');
             wrap.innerHTML = fb;
             const svgEl = wrap.firstElementChild;
-            svgEl.style.width = '16px';
-            svgEl.style.height = '16px';
             svgEl.style.color = engine.color || '#4a6de5';
-            svgEl.style.flexShrink = '0';
             if (this.parentNode) this.parentNode.replaceChild(svgEl, this);
         });
         item.addEventListener('click', () => {
@@ -300,7 +355,19 @@ function renderEngineDropdown() {
     });
 }
 
-function openEngineMenu() { engineMenu.classList.add('show'); engineTrigger.classList.add('open'); }
+function openEngineMenu() {
+    engineMenu.classList.remove('drop-down');
+    engineMenu.classList.add('show');
+    engineTrigger.classList.add('open');
+    const triggerRect = engineTrigger.getBoundingClientRect();
+    const menuHeight = engineMenu.offsetHeight;
+    const spaceAbove = triggerRect.top;
+    const spaceBelow = window.innerHeight - triggerRect.bottom;
+    // 默认向上展开；上方放不下且下方更宽裕时才向下
+    if (spaceAbove < menuHeight + 24 && spaceBelow > spaceAbove) {
+        engineMenu.classList.add('drop-down');
+    }
+}
 function closeEngineMenu() { engineMenu.classList.remove('show'); engineTrigger.classList.remove('open'); }
 function toggleEngineMenu() { engineMenu.classList.contains('show') ? closeEngineMenu() : openEngineMenu(); }
 
@@ -607,18 +674,18 @@ function initIconPicker() {
 }
 
 document.addEventListener('contextmenu', (e) => {
-    if (e.target.closest('.website-card')) {
+    const card = e.target.closest('.website-card, .quick-site');
+    if (card) {
         e.preventDefault();
-        const card = e.target.closest('.website-card');
         const siteId = card.dataset.id;
         currentSite = getAvailableWebsites().find(site => site.id === siteId);
         if (currentSite) {
             const rect = card.getBoundingClientRect();
-            contextMenu.style.top = `${Math.min(rect.bottom + window.scrollY + 4, window.scrollY + window.innerHeight - 140)}px`;
-            contextMenu.style.left = `${Math.min(rect.left + window.scrollX, window.innerWidth - 180)}px`;
+            contextMenu.style.top = `${Math.min(rect.bottom + 4, window.innerHeight - 150)}px`;
+            contextMenu.style.left = `${Math.min(rect.left, window.innerWidth - 186)}px`;
             contextMenu.classList.add('show');
             pinSite.innerHTML = pinnedSites.some(s => s.id === currentSite.id)
-                ? '<i class="fas fa-thumbtack"></i> 取消置顶' : '<i class="fas fa-thumbtack"></i> 置顶网站';
+                ? '<i class="fas fa-thumbtack"></i> 取消固定' : '<i class="fas fa-thumbtack"></i> 固定到常用栏';
             editSite.style.display = !originalIds.has(currentSite.id) ? '' : 'none';
         }
     } else {
@@ -645,12 +712,13 @@ pinSite.addEventListener('click', () => {
     const isPinned = pinnedSites.some(s => s.id === currentSite.id);
     if (isPinned) {
         pinnedSites = pinnedSites.filter(s => s.id !== currentSite.id);
-        showToast(`已取消置顶「${currentSite.name}」`, 'info');
+        showToast(`已取消固定「${currentSite.name}」`, 'info');
     } else {
         pinnedSites.push(currentSite);
-        showToast(`已置顶「${currentSite.name}」`, 'success');
+        showToast(`已固定「${currentSite.name}」到常用栏`, 'success');
     }
     savePinned();
+    renderQuickSites();
     renderWebsites();
     contextMenu.classList.remove('show');
 });
@@ -692,6 +760,7 @@ deleteSite.addEventListener('click', () => {
         savePinned();
         renderCategoryTabs();
         renderWebsites();
+        renderQuickSites();
         populateCategorySelect();
         contextMenu.classList.remove('show');
         showToast(`已删除「${currentSite.name}」`, 'success');
@@ -731,14 +800,34 @@ function renderCategoryTabs() {
     });
 }
 
+function renderQuickSites() {
+    if (!quickSitesEl) return;
+    const available = getAvailableWebsites();
+    const pinned = pinnedSites
+        .map(p => available.find(site => site.id === (typeof p === 'string' ? p : p && p.id)))
+        .filter(Boolean);
+
+    if (!pinned.length) {
+        quickSitesEl.innerHTML = '<span class="quick-empty"><i class="fas fa-thumbtack"></i> 右键网站卡片，把常用网站固定在这里</span>';
+        return;
+    }
+
+    quickSitesEl.innerHTML = pinned.map(site => {
+        const iconColor = site.iconColor || '#ffffff';
+        const bgColor = site.color || '#4a6de5';
+        const iconHtml = site.image
+            ? `<img src="${site.image}" alt="">`
+            : (site.icon ? `<i class="${site.icon}"></i>` : '<i class="fas fa-globe"></i>');
+        return `<a class="quick-site" data-id="${site.id}" href="${site.url}" target="_blank" rel="noopener noreferrer" title="${site.desc || site.name}（右键可取消固定）">
+            <span class="quick-icon" style="background:${bgColor};color:${iconColor}">${iconHtml}</span>
+            <span class="quick-name">${site.name}</span>
+        </a>`;
+    }).join('');
+}
+
 function renderWebsites() {
     websitesGrid.innerHTML = '';
     let allWebsites = getAvailableWebsites();
-    const [pinned, normal] = allWebsites.reduce((acc, site) => {
-        pinnedSites.some(s => s.id === site.id) ? acc[0].push(site) : acc[1].push(site);
-        return acc;
-    }, [[], []]);
-    allWebsites = [...pinned, ...normal];
     if (currentCategory !== '全部') allWebsites = allWebsites.filter(site => site.category === currentCategory);
     const searchTerm = searchInput.value.toLowerCase().trim();
     if (searchTerm) {
@@ -753,7 +842,7 @@ function renderWebsites() {
     }
     allWebsites.forEach(site => {
         const card = document.createElement('a');
-        card.className = 'website-card' + (pinnedSites.some(s => s.id === site.id) ? ' pinned' : '');
+        card.className = 'website-card';
         card.dataset.id = site.id;
         card.href = site.url;
         card.target = '_blank';
@@ -761,8 +850,7 @@ function renderWebsites() {
         const iconColor = site.iconColor || '#ffffff';
         const bgColor = site.color || '#4a6de5';
         let iconHtml = site.image ? `<img src="${site.image}" alt="${site.name}">` : (site.icon ? `<i class="${site.icon}"></i>` : `<i class="fas fa-globe"></i>`);
-        const pinnedBadge = pinnedSites.some(s => s.id === site.id) ? '<i class="fas fa-thumbtack pinned-badge"></i>' : '';
-        card.innerHTML = `${pinnedBadge}<div class="website-icon" style="background-color:${bgColor};color:${iconColor}">${iconHtml}</div><div class="website-name">${site.name}</div><div class="website-desc">${site.desc || ''}</div>`;
+        card.innerHTML = `<div class="website-icon" style="background-color:${bgColor};color:${iconColor}">${iconHtml}</div><div class="website-name">${site.name}</div><div class="website-desc">${site.desc || ''}</div>`;
         websitesGrid.appendChild(card);
     });
 }
@@ -801,7 +889,10 @@ function addOrEditCustomSite() {
             customWebsites[idx] = { ...customWebsites[idx], name, url: fullUrl, category, desc,
                 icon: selectedIcon ? selectedIcon.icon : customWebsites[idx].icon,
                 iconColor: selectedIconColor, color: selectedBgColor };
+            pinnedSites = pinnedSites.map(s => s.id === editingSiteId ? { ...customWebsites[idx] } : s);
             saveCustom();
+            savePinned();
+            renderQuickSites();
             showToast(`已更新「${name}」`, 'success');
         }
         renderCategoryTabs(); renderWebsites(); populateCategorySelect(); resetAddForm();
@@ -819,22 +910,10 @@ function addOrEditCustomSite() {
     }
 }
 
-function initTheme() { setTheme(localStorage.getItem('theme') || 'light', true); }
-
-function setTheme(mode, silent = false) {
-    if (mode === 'dark') {
-        document.body.classList.add('dark-mode');
-        themeToggle.innerHTML = '<i class="fas fa-lightbulb"></i>';
-        if (!silent) showToast('已切换到深色模式', 'info');
-    } else {
-        document.body.classList.remove('dark-mode');
-        themeToggle.innerHTML = '<i class="fas fa-moon"></i>';
-        if (!silent) showToast('已切换到浅色模式', 'info');
-    }
-    localStorage.setItem('theme', mode);
+function initTheme() {
+    // 深色模式已并入「背景效果」（深色 / WebGL 场景），这里只做首屏初始同步，避免闪烁
+    if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
 }
-
-function toggleTheme() { setTheme(document.body.classList.contains('dark-mode') ? 'light' : 'dark'); }
 
 function refreshPanelHeight() {
     if (customBody.classList.contains('collapsed')) return;
@@ -858,7 +937,8 @@ function setPanelCollapsed(collapsed) {
 }
 
 function initCollapsiblePanel() {
-    const collapsed = localStorage.getItem('panelCollapsed') === 'true';
+    // 默认收起添加面板，保持页面留白；用户展开过之后会记住选择
+    const collapsed = localStorage.getItem('panelCollapsed') !== 'false';
     customBody.classList.toggle('collapsed', collapsed);
     customHeader.classList.toggle('collapsed', collapsed);
     refreshPanelHeight();
@@ -885,6 +965,50 @@ function resetAllData() {
     setTimeout(() => location.reload(), 1200);
 }
 
+/* 首页紧贴模式：展开目录或使用搜索框时，Hero 收窄到顶部，避免中间大片空白和页面跳动 */
+function updateHeroCompact() {
+    const searchBarEl = document.getElementById('searchBar');
+    const active = document.body.classList.contains('dir-open') ||
+        (searchBarEl && searchBarEl.classList.contains('focused')) ||
+        !!searchInput.value.trim();
+    document.body.classList.toggle('hero-compact', active);
+}
+
+/* 首页式布局：分类标签与网站目录默认折叠，聚焦搜索框 / 点击按钮时展开 */
+function initHomeDirectory() {
+    const browseToggle = document.getElementById('browseToggle');
+    const directory = document.getElementById('directory');
+    if (!browseToggle || !directory) return;
+
+    const label = browseToggle.querySelector('.browse-label');
+    const isOpen = () => document.body.classList.contains('dir-open');
+
+    function setDirOpen(open) {
+        document.body.classList.toggle('dir-open', open);
+        browseToggle.classList.toggle('open', open);
+        browseToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (label) label.textContent = open ? '收起网站' : '更多网站';
+        updateHeroCompact();
+    }
+
+    browseToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setDirOpen(!isOpen());
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+        if (!isOpen()) return;
+        if (e.target.closest('#directory') || e.target.closest('.search-container') || e.target.closest('#browseToggle') || e.target.closest('.context-menu') || e.target.closest('.quick-sites')) return;
+        setDirOpen(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && isOpen()) setDirOpen(false);
+    });
+
+    window.__setHomeDirectoryOpen = setDirOpen;
+}
+
 function init() {
     initTheme();
     initSearchEngine();
@@ -893,6 +1017,8 @@ function init() {
     initCategoryCombo();
     renderCategoryTabs();
     renderWebsites();
+    renderQuickSites();
+    initHomeDirectory();
 
     engineTrigger.addEventListener('click', (e) => { e.stopPropagation(); toggleEngineMenu(); });
 
@@ -901,12 +1027,21 @@ function init() {
     searchInput.addEventListener('input', () => {
         clearTimeout(searchDebounce);
         searchDebounce = setTimeout(() => renderSuggestions(searchInput.value), 120);
+        if (window.__setHomeDirectoryOpen) {
+            window.__setHomeDirectoryOpen(!searchInput.value.trim());
+        }
+        updateHeroCompact();
     });
     searchInput.addEventListener('focus', () => {
         searchBarEl.classList.add('focused');
         if (searchInput.value.trim()) renderSuggestions(searchInput.value);
+        else if (window.__setHomeDirectoryOpen) window.__setHomeDirectoryOpen(true);
+        updateHeroCompact();
     });
-    searchInput.addEventListener('blur', () => searchBarEl.classList.remove('focused'));
+    searchInput.addEventListener('blur', () => {
+        searchBarEl.classList.remove('focused');
+        updateHeroCompact();
+    });
     searchInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); activateSuggestion(); }
         else if (e.key === 'ArrowDown') { e.preventDefault(); highlightSuggestion(1); }
@@ -919,9 +1054,20 @@ function init() {
         searchSuggestions.classList.remove('show');
         renderWebsites();
         searchInput.focus();
+        if (window.__setHomeDirectoryOpen) window.__setHomeDirectoryOpen(true);
+    });
+    clearSearchBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            clearSearchBtn.click();
+        }
     });
 
-    themeToggle.addEventListener('click', toggleTheme);
+    searchSubmitBtn.addEventListener('click', () => {
+        if (!searchInput.value.trim()) { searchInput.focus(); return; }
+        activateSuggestion();
+    });
+
     addSiteBtn.addEventListener('click', addOrEditCustomSite);
     resetBtn.addEventListener('click', resetAllData);
 
