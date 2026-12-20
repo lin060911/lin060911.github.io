@@ -8,10 +8,10 @@ const ENGINE_FALLBACK = {
 };
 
 const SEARCH_ENGINES = [
-    { name: '百度', key: 'baidu', url: 'https://www.baidu.com/s?wd={query}', icon: './images/logos/baidu.png', color: '#f0f0f0', fallbackKey: 'baidu' },
-    { name: '必应', key: 'bing', url: 'https://www.bing.com/search?q={query}', icon: './images/logos/bing.png', color: '#dff1ff', fallbackKey: 'bing' },
+    { name: '百度', key: 'baidu', url: 'https://www.baidu.com/s?wd={query}', icon: './images/logos/baidu.webp', color: '#f0f0f0', fallbackKey: 'baidu' },
+    { name: '必应', key: 'bing', url: 'https://www.bing.com/search?q={query}', icon: './images/logos/bing.webp', color: '#dff1ff', fallbackKey: 'bing' },
     { name: '搜狗', key: 'sogou', url: 'https://www.sogou.com/web?query={query}', icon: './images/logos/sogou.svg', color: '#ffffff', fallbackKey: 'sogou' },
-    { name: '360', key: '360', url: 'https://www.so.com/s?q={query}', icon: './images/logos/360.png', color: '#ffffff', fallbackKey: '360' },
+    { name: '360', key: '360', url: 'https://www.so.com/s?q={query}', icon: './images/logos/360.webp', color: '#ffffff', fallbackKey: '360' },
 ];
 
 const PRESET_ICONS = [
@@ -105,79 +105,79 @@ const COLOR_PALETTE = [
 
 const originalWebsites = [
     // 工具
-    { id:"baidu", name:"百度", url:"https://www.baidu.com", category:"工具", icon:"", image:"./images/logos/baidu.png", color:"#e7eefd", iconColor:"#ffffff", desc:"中文搜索引擎" },
-    { id:"bing", name:"必应", url:"https://www.bing.com", category:"工具", icon:"", image:"./images/logos/bing.png", color:"#ffffff", iconColor:"#ffffff", desc:"微软搜索引擎" },
-    { id:"wps", name:"WPS Office", url:"https://www.wps.cn", category:"工具", icon:"", image:"./images/logos/wps.png", color:"#ffffff", iconColor:"#ffffff", desc:"办公文档在线协作" },
-    { id:"baidu-pan", name:"百度网盘", url:"https://pan.baidu.com", category:"工具", icon:"", image:"./images/logos/baidu-pan.png", color:"#e4f0fd", iconColor:"#ffffff", desc:"云存储与文件分享" },
-    { id:"tencent-docs", name:"腾讯文档", url:"https://docs.qq.com", category:"工具", icon:"", image:"./images/logos/tencent-docs.png", color:"#4578f6", iconColor:"#ffffff", desc:"在线文档与表格协作" },
-    { id:"quark", name:"夸克", url:"https://www.quark.cn", category:"工具", icon:"", image:"./images/logos/quark.png", color:"#ffffff", iconColor:"#ffffff", desc:"智能搜索与文件服务" },
-    { id:"amap", name:"高德地图", url:"https://www.amap.com", category:"工具", icon:"", image:"./images/logos/amap.png", color:"#cdf3e5", iconColor:"#ffffff", desc:"地图导航与路线规划" },
-    { id:"12306", name:"铁路12306", url:"https://www.12306.cn", category:"工具", icon:"", image:"./images/logos/12306.png", color:"#0eafe7", iconColor:"#ffffff", desc:"火车票查询与预订" },
-    { id:"alipay", name:"支付宝", url:"https://www.alipay.com", category:"工具", icon:"", image:"./images/logos/alipay.png", color:"#1370fd", iconColor:"#ffffff", desc:"移动支付与生活服务" },
-    { id:"dingtalk", name:"钉钉", url:"https://www.dingtalk.com", category:"工具", icon:"", image:"./images/logos/dingtalk.png", color:"#1c71ff", iconColor:"#ffffff", desc:"企业协同办公平台" },
-    { id:"wecom", name:"企业微信", url:"https://work.weixin.qq.com", category:"工具", icon:"", image:"./images/logos/wecom.png", color:"#ffffff", iconColor:"#ffffff", desc:"企业微信与客户联系" },
-    { id:"feishu", name:"飞书", url:"https://www.feishu.cn", category:"工具", icon:"", image:"./images/logos/feishu.png", color:"#ffffff", iconColor:"#3370ff", desc:"一站式协作办公平台" },
-    { id:"tinypng", name:"TinyPNG", url:"https://tinypng.com", category:"工具", icon:"", image:"./images/logos/tinypng.png", color:"#ffffff", iconColor:"#ffffff", desc:"在线无损压缩 PNG / JPG" },
+    { id:"baidu", name:"百度", url:"https://www.baidu.com", category:"工具", icon:"", image:"./images/logos/baidu.webp", color:"#e7eefd", iconColor:"#ffffff", desc:"中文搜索引擎" },
+    { id:"bing", name:"必应", url:"https://www.bing.com", category:"工具", icon:"", image:"./images/logos/bing.webp", color:"#ffffff", iconColor:"#ffffff", desc:"微软搜索引擎" },
+    { id:"wps", name:"WPS Office", url:"https://www.wps.cn", category:"工具", icon:"", image:"./images/logos/wps.webp", color:"#ffffff", iconColor:"#ffffff", desc:"办公文档在线协作" },
+    { id:"baidu-pan", name:"百度网盘", url:"https://pan.baidu.com", category:"工具", icon:"", image:"./images/logos/baidu-pan.webp", color:"#e4f0fd", iconColor:"#ffffff", desc:"云存储与文件分享" },
+    { id:"tencent-docs", name:"腾讯文档", url:"https://docs.qq.com", category:"工具", icon:"", image:"./images/logos/tencent-docs.webp", color:"#4578f6", iconColor:"#ffffff", desc:"在线文档与表格协作" },
+    { id:"quark", name:"夸克", url:"https://www.quark.cn", category:"工具", icon:"", image:"./images/logos/quark.webp", color:"#ffffff", iconColor:"#ffffff", desc:"智能搜索与文件服务" },
+    { id:"amap", name:"高德地图", url:"https://www.amap.com", category:"工具", icon:"", image:"./images/logos/amap.webp", color:"#cdf3e5", iconColor:"#ffffff", desc:"地图导航与路线规划" },
+    { id:"12306", name:"铁路12306", url:"https://www.12306.cn", category:"工具", icon:"", image:"./images/logos/12306.webp", color:"#0eafe7", iconColor:"#ffffff", desc:"火车票查询与预订" },
+    { id:"alipay", name:"支付宝", url:"https://www.alipay.com", category:"工具", icon:"", image:"./images/logos/alipay.webp", color:"#1370fd", iconColor:"#ffffff", desc:"移动支付与生活服务" },
+    { id:"dingtalk", name:"钉钉", url:"https://www.dingtalk.com", category:"工具", icon:"", image:"./images/logos/dingtalk.webp", color:"#1c71ff", iconColor:"#ffffff", desc:"企业协同办公平台" },
+    { id:"wecom", name:"企业微信", url:"https://work.weixin.qq.com", category:"工具", icon:"", image:"./images/logos/wecom.webp", color:"#ffffff", iconColor:"#ffffff", desc:"企业微信与客户联系" },
+    { id:"feishu", name:"飞书", url:"https://www.feishu.cn", category:"工具", icon:"", image:"./images/logos/feishu.webp", color:"#ffffff", iconColor:"#3370ff", desc:"一站式协作办公平台" },
+    { id:"tinypng", name:"TinyPNG", url:"https://tinypng.com", category:"工具", icon:"", image:"./images/logos/tinypng.webp", color:"#ffffff", iconColor:"#ffffff", desc:"在线无损压缩 PNG / JPG" },
 
     // AI
-    { id:"deepseek", name:"DeepSeek", url:"https://www.deepseek.com/", category:"AI", icon:"", image:"./images/logos/deepseek.png", color:"#ffffff", iconColor:"#ffffff", desc:"深度求索 AI 助手" },
-    { id:"kimi", name:"Kimi", url:"https://www.kimi.com", category:"AI", icon:"", image:"./images/logos/kimi.png", color:"#3e3e3e", iconColor:"#ffffff", desc:"长文本 AI 助手" },
+    { id:"deepseek", name:"DeepSeek", url:"https://www.deepseek.com/", category:"AI", icon:"", image:"./images/logos/deepseek.webp", color:"#ffffff", iconColor:"#ffffff", desc:"深度求索 AI 助手" },
+    { id:"kimi", name:"Kimi", url:"https://www.kimi.com", category:"AI", icon:"", image:"./images/logos/kimi.webp", color:"#3e3e3e", iconColor:"#ffffff", desc:"长文本 AI 助手" },
 
     // 影音
-    { id:"bilibili", name:"Bilibili", url:"https://www.bilibili.com", category:"影音", icon:"", image:"./images/logos/bilibili.png", color:"#ff4f87", iconColor:"#ffffff", desc:"视频弹幕网站" },
-    { id:"douyin", name:"抖音", url:"https://www.douyin.com", category:"影音", icon:"", image:"./images/logos/douyin.png", color:"#0b0b16", iconColor:"#ffffff", desc:"短视频平台" },
+    { id:"bilibili", name:"Bilibili", url:"https://www.bilibili.com", category:"影音", icon:"", image:"./images/logos/bilibili.webp", color:"#ff4f87", iconColor:"#ffffff", desc:"视频弹幕网站" },
+    { id:"douyin", name:"抖音", url:"https://www.douyin.com", category:"影音", icon:"", image:"./images/logos/douyin.webp", color:"#0b0b16", iconColor:"#ffffff", desc:"短视频平台" },
     { id:"netease-music", name:"网易云音乐", url:"https://music.163.com", category:"影音", icon:"", image:"./images/logos/netease-music.svg", color:"#ffffff", iconColor:"#ffffff", desc:"在线音乐平台" },
-    { id:"qqmusic", name:"QQ音乐", url:"https://y.qq.com", category:"影音", icon:"", image:"./images/logos/qqmusic.png", color:"#fbfdfd", iconColor:"#ffffff", desc:"腾讯旗下音乐平台" },
-    { id:"iqiyi", name:"爱奇艺", url:"https://www.iqiyi.com", category:"影音", icon:"", image:"./images/logos/iqiyi.png", color:"#45a69f", iconColor:"#ffffff", desc:"综合视频平台" },
-    { id:"tencent-video", name:"腾讯视频", url:"https://v.qq.com", category:"影音", icon:"", image:"./images/logos/tencent-video.png", color:"#ffffff", iconColor:"#ffffff", desc:"腾讯旗下视频平台" },
+    { id:"qqmusic", name:"QQ音乐", url:"https://y.qq.com", category:"影音", icon:"", image:"./images/logos/qqmusic.webp", color:"#fbfdfd", iconColor:"#ffffff", desc:"腾讯旗下音乐平台" },
+    { id:"iqiyi", name:"爱奇艺", url:"https://www.iqiyi.com", category:"影音", icon:"", image:"./images/logos/iqiyi.webp", color:"#45a69f", iconColor:"#ffffff", desc:"综合视频平台" },
+    { id:"tencent-video", name:"腾讯视频", url:"https://v.qq.com", category:"影音", icon:"", image:"./images/logos/tencent-video.webp", color:"#ffffff", iconColor:"#ffffff", desc:"腾讯旗下视频平台" },
 
     // 社交
-    { id:"wechat", name:"微信", url:"https://wx.qq.com", category:"社交", icon:"", image:"./images/logos/wechat.png", color:"#04d267", iconColor:"#ffffff", desc:"即时通讯应用" },
-    { id:"weibo", name:"微博", url:"https://weibo.com", category:"社交", icon:"", image:"./images/logos/weibo.png", color:"#ffe07c", iconColor:"#ffffff", desc:"社交媒体平台" },
-    { id:"zhihu", name:"知乎", url:"https://www.zhihu.com", category:"社交", icon:"", image:"./images/logos/zhihu.png", color:"#007dff", iconColor:"#ffffff", desc:"问答社区" },
-    { id:"xiaohongshu", name:"小红书", url:"https://www.xiaohongshu.com", category:"社交", icon:"", image:"./images/logos/xiaohongshu.png", color:"#ff2442", iconColor:"#ffffff", desc:"生活方式社区" },
+    { id:"wechat", name:"微信", url:"https://wx.qq.com", category:"社交", icon:"", image:"./images/logos/wechat.webp", color:"#04d267", iconColor:"#ffffff", desc:"即时通讯应用" },
+    { id:"weibo", name:"微博", url:"https://weibo.com", category:"社交", icon:"", image:"./images/logos/weibo.webp", color:"#ffe07c", iconColor:"#ffffff", desc:"社交媒体平台" },
+    { id:"zhihu", name:"知乎", url:"https://www.zhihu.com", category:"社交", icon:"", image:"./images/logos/zhihu.webp", color:"#007dff", iconColor:"#ffffff", desc:"问答社区" },
+    { id:"xiaohongshu", name:"小红书", url:"https://www.xiaohongshu.com", category:"社交", icon:"", image:"./images/logos/xiaohongshu.webp", color:"#ff2442", iconColor:"#ffffff", desc:"生活方式社区" },
 
     // 阅读
-    { id:"douban", name:"豆瓣", url:"https://www.douban.com", category:"阅读", icon:"", image:"./images/logos/douban.png", color:"#06c112", iconColor:"#ffffff", desc:"书影音评分与兴趣小组" },
-    { id:"toutiao", name:"今日头条", url:"https://www.toutiao.com", category:"阅读", icon:"", image:"./images/logos/toutiao.png", color:"#ffcfcd", iconColor:"#ffffff", desc:"新闻资讯与热点" },
+    { id:"douban", name:"豆瓣", url:"https://www.douban.com", category:"阅读", icon:"", image:"./images/logos/douban.webp", color:"#06c112", iconColor:"#ffffff", desc:"书影音评分与兴趣小组" },
+    { id:"toutiao", name:"今日头条", url:"https://www.toutiao.com", category:"阅读", icon:"", image:"./images/logos/toutiao.webp", color:"#ffcfcd", iconColor:"#ffffff", desc:"新闻资讯与热点" },
 
     // 购物
     { id:"taobao", name:"淘宝/天猫", url:"https://www.taobao.com", category:"购物", icon:"", image:"./images/logos/taobao.svg", color:"#ffffff", iconColor:"#ffffff", desc:"网络购物平台" },
-    { id:"jd", name:"京东", url:"https://www.jd.com", category:"购物", icon:"", image:"./images/logos/jd.png", color:"#f7407c", iconColor:"#ffffff", desc:"综合购物网站" },
+    { id:"jd", name:"京东", url:"https://www.jd.com", category:"购物", icon:"", image:"./images/logos/jd.webp", color:"#f7407c", iconColor:"#ffffff", desc:"综合购物网站" },
 
     // 学习
-    { id:"icourse163", name:"中国大学MOOC", url:"https://www.icourse163.org", category:"学习", icon:"", image:"./images/logos/icourse163.png", color:"#ffffff", iconColor:"#ffffff", desc:"名校在线课程" },
-    { id:"chaoxing", name:"超星学习通", url:"https://www.chaoxing.com", category:"学习", icon:"", image:"./images/logos/chaoxing.png", color:"#df2224", iconColor:"#ffffff", desc:"在线学习平台" },
-    { id:"open163", name:"网易公开课", url:"https://open.163.com", category:"学习", icon:"", image:"./images/logos/open163.png", color:"#d69b63", iconColor:"#ffffff", desc:"国内外名校公开课" },
-    { id:"wenku", name:"百度文库", url:"https://wenku.baidu.com", category:"学习", icon:"", image:"./images/logos/wenku.png", color:"#ffffff", iconColor:"#ffffff", desc:"文档资料与题库" },
-    { id:"wanfang", name:"万方数据", url:"https://www.wanfangdata.com.cn", category:"学习", icon:"", image:"./images/logos/wanfang.png", color:"#ffffff", iconColor:"#ffffff", desc:"学术期刊与学位论文" },
-    { id:"ncpssd", name:"国家哲学社会科学文献中心", url:"https://www.ncpssd.cn", category:"学习", icon:"", image:"./images/logos/ncpssd.png", color:"#ffffff", iconColor:"#ffffff", desc:"哲学社会科学文献资源" },
+    { id:"icourse163", name:"中国大学MOOC", url:"https://www.icourse163.org", category:"学习", icon:"", image:"./images/logos/icourse163.webp", color:"#ffffff", iconColor:"#ffffff", desc:"名校在线课程" },
+    { id:"chaoxing", name:"超星学习通", url:"https://www.chaoxing.com", category:"学习", icon:"", image:"./images/logos/chaoxing.webp", color:"#df2224", iconColor:"#ffffff", desc:"在线学习平台" },
+    { id:"open163", name:"网易公开课", url:"https://open.163.com", category:"学习", icon:"", image:"./images/logos/open163.webp", color:"#d69b63", iconColor:"#ffffff", desc:"国内外名校公开课" },
+    { id:"wenku", name:"百度文库", url:"https://wenku.baidu.com", category:"学习", icon:"", image:"./images/logos/wenku.webp", color:"#ffffff", iconColor:"#ffffff", desc:"文档资料与题库" },
+    { id:"wanfang", name:"万方数据", url:"https://www.wanfangdata.com.cn", category:"学习", icon:"", image:"./images/logos/wanfang.webp", color:"#ffffff", iconColor:"#ffffff", desc:"学术期刊与学位论文" },
+    { id:"ncpssd", name:"国家哲学社会科学文献中心", url:"https://www.ncpssd.cn", category:"学习", icon:"", image:"./images/logos/ncpssd.webp", color:"#ffffff", iconColor:"#ffffff", desc:"哲学社会科学文献资源" },
 
     // 生活
-    { id:"ctrip", name:"携程", url:"https://www.ctrip.com", category:"生活", icon:"", image:"./images/logos/ctrip.png", color:"#1f78eb", iconColor:"#ffffff", desc:"机票酒店与旅行预订" },
-    { id:"meituan", name:"美团", url:"https://www.meituan.com", category:"生活", icon:"", image:"./images/logos/meituan.png", color:"#ffe41f", iconColor:"#ffffff", desc:"外卖团购与本地生活" },
-    { id:"weather", name:"中国天气网", url:"https://www.weather.com.cn", category:"生活", icon:"", image:"./images/logos/weather.png", color:"#ffffff", iconColor:"#ffffff", desc:"全国天气预报与气象预警" },
+    { id:"ctrip", name:"携程", url:"https://www.ctrip.com", category:"生活", icon:"", image:"./images/logos/ctrip.webp", color:"#1f78eb", iconColor:"#ffffff", desc:"机票酒店与旅行预订" },
+    { id:"meituan", name:"美团", url:"https://www.meituan.com", category:"生活", icon:"", image:"./images/logos/meituan.webp", color:"#ffe41f", iconColor:"#ffffff", desc:"外卖团购与本地生活" },
+    { id:"weather", name:"中国天气网", url:"https://www.weather.com.cn", category:"生活", icon:"", image:"./images/logos/weather.webp", color:"#ffffff", iconColor:"#ffffff", desc:"全国天气预报与气象预警" },
 
     // 开发
     { id:"github", name:"GitHub", url:"https://github.com", category:"开发", icon:"", image:"./images/logos/github.svg", color:"#ffffff", iconColor:"#ffffff", desc:"代码托管平台" },
     { id:"mdn", name:"MDN", url:"https://developer.mozilla.org/zh-CN/", category:"开发", icon:"", image:"./images/logos/mdn.svg", color:"#ffffff", iconColor:"#ffffff", desc:"Web 开发权威文档" },
-    { id:"runoob", name:"菜鸟教程", url:"https://www.runoob.com", category:"开发", icon:"", image:"./images/logos/runoob.png", color:"#ffffff", iconColor:"#ffffff", desc:"编程基础教程" },
-    { id:"juejin", name:"稀土掘金", url:"https://juejin.cn", category:"开发", icon:"", image:"./images/logos/juejin.png", color:"#1e80ff", iconColor:"#ffffff", desc:"开发者技术社区" },
+    { id:"runoob", name:"菜鸟教程", url:"https://www.runoob.com", category:"开发", icon:"", image:"./images/logos/runoob.webp", color:"#ffffff", iconColor:"#ffffff", desc:"编程基础教程" },
+    { id:"juejin", name:"稀土掘金", url:"https://juejin.cn", category:"开发", icon:"", image:"./images/logos/juejin.webp", color:"#1e80ff", iconColor:"#ffffff", desc:"开发者技术社区" },
     { id:"gitee", name:"Gitee", url:"https://gitee.com", category:"开发", icon:"", image:"./images/logos/gitee.svg", color:"#ffffff", iconColor:"#ffffff", desc:"国内代码托管平台" },
 
     // 游戏
     { id:"steam", name:"steam", url:"https://store.steampowered.com/", category:"游戏", icon:"", image:"./images/logos/steam.svg", color:"#ffffff", iconColor:"#ffffff", desc:"蒸汽平台" },
-    { id:"4399", name:"4399", url:"https://www.4399.com/", category:"游戏", icon:"", image:"./images/logos/4399.png", color:"#74be1c", iconColor:"#ffffff", desc:"在线休闲小游戏平台" },
-    { id:"react-test", name:"反应测试中心", url:"https://lin060911.github.io/react/", category:"游戏", icon:"", image:"./images/react.png", color:"#1e1e1e", iconColor:"#ffffff", desc:"反应速度测试", personal: true },
-    { id:"1game", name:"来一把!", url:"https://lin060911.github.io/1game/", category:"游戏", icon:"", image:"./images/1game.png", color:"#4a69e5", iconColor:"#ffffff", desc:"双人battle小游戏", personal: true },
-    { id:"color-master", name:"色彩大师", url:"https://lin060911.github.io/color/", category:"游戏", icon:"", image:"./images/color.png", color:"#d86e7d", iconColor:"#ffffff", desc:"色差辨别挑战", personal: true },
-    { id:"demine", name:"反向扫雷", url:"https://lin060911.github.io/deMine/", category:"游戏", icon:"", image:"./images/bomb.png", color:"#6ae03f", iconColor:"#ffffff", desc:"逆向思维逻辑解密", personal: true },
-    { id:"danyu", name:"弹雨漫步", url:"https://lin060911.github.io/NS/", category:"游戏", icon:"", image:"./images/ns.png", color:"#2d2f47", iconColor:"#ffffff", desc:"轻量化肉鸽弹幕射击", personal: true },
+    { id:"4399", name:"4399", url:"https://www.4399.com/", category:"游戏", icon:"", image:"./images/logos/4399.webp", color:"#74be1c", iconColor:"#ffffff", desc:"在线休闲小游戏平台" },
+    { id:"react-test", name:"反应测试中心", url:"https://lin060911.github.io/react/", category:"游戏", icon:"", image:"./images/react.webp", color:"#1e1e1e", iconColor:"#ffffff", desc:"反应速度测试", personal: true },
+    { id:"1game", name:"来一把!", url:"https://lin060911.github.io/1game/", category:"游戏", icon:"", image:"./images/1game.webp", color:"#4a69e5", iconColor:"#ffffff", desc:"双人battle小游戏", personal: true },
+    { id:"color-master", name:"色彩大师", url:"https://lin060911.github.io/color/", category:"游戏", icon:"", image:"./images/color.webp", color:"#d86e7d", iconColor:"#ffffff", desc:"色差辨别挑战", personal: true },
+    { id:"demine", name:"反向扫雷", url:"https://lin060911.github.io/deMine/", category:"游戏", icon:"", image:"./images/bomb.webp", color:"#6ae03f", iconColor:"#ffffff", desc:"逆向思维逻辑解密", personal: true },
+    { id:"danyu", name:"弹雨漫步", url:"https://lin060911.github.io/NS/", category:"游戏", icon:"", image:"./images/ns.webp", color:"#2d2f47", iconColor:"#ffffff", desc:"轻量化肉鸽弹幕射击", personal: true },
     { id:"tsense", name:"时间感测试", url:"https://lin060911.github.io/tSense/", category:"游戏", icon:"fa-solid fa-clock", image:"", color:"#3f87e0", iconColor:"#ffffff", desc:"人体内在时钟校准", personal: true },
 
 ];
 
-const DEFAULT_PINNED_IDS = ['baidu', 'bilibili', 'zhihu', 'deepseek', 'github', 'taobao'];
+const DEFAULT_PINNED_IDS = ['baidu', 'bilibili', 'deepseek', 'github'];
 
 const originalIds = new Set(originalWebsites.map(s => s.id));
 
@@ -229,8 +229,8 @@ let iconMode = 'favicon'; // 'favicon' 使用网站自身图标，'preset' 使�
 let previewFavicon = { status: 'idle', url: '' };
 let faviconProbeTimer = null;
 let faviconProbeSeq = 0;
-let selectedIconColor = '#ffffff';
-let selectedBgColor = '#4a6de5';
+let selectedIconColor = '#4a6de5';
+let selectedBgColor = '#ffffff';
 let editingSiteId = null;
 let editingBaseIcon = '';
 let suggestionIndex = -1;
@@ -445,6 +445,7 @@ function renderSuggestions(query) {
             <span class="sug-action"><i class="fas fa-arrow-right"></i></span></button>`;
     }
     searchSuggestions.innerHTML = html;
+    watchFaviconImages(searchSuggestions);
     searchSuggestions.classList.add('show');
     suggestionIndex = -1;
 
@@ -601,31 +602,76 @@ function buildFaviconCandidates(rawUrl) {
 
 /* 生成站点图标 HTML：自定义站点选了「网站图标」时先加载 favicon，全部失败再由全局 error 监听回退为预设图标 */
 function getSiteIconHtml(site) {
-    if (site.image) return `<img src="${escapeHtml(site.image)}" alt="">`;
+    if (site.image) return `<img src="${escapeHtml(site.image)}" alt="" loading="lazy" decoding="async">`;
     const fallbackIcon = escapeHtml(site.icon || 'fas fa-globe');
     if (site.iconMode === 'favicon') {
         const list = buildFaviconCandidates(site.url);
         if (list.length) {
-            return `<img class="site-favicon" src="${escapeHtml(list[0])}" alt="" referrerpolicy="no-referrer" data-favicon-site="${escapeHtml(site.url)}" data-favicon-step="0" data-fallback-icon="${fallbackIcon}">`;
+            return `<img class="site-favicon" src="${escapeHtml(list[0])}" alt="" decoding="async" referrerpolicy="no-referrer" data-favicon-site="${escapeHtml(site.url)}" data-favicon-step="0" data-fallback-icon="${fallbackIcon}">`;
         }
     }
     return `<i class="${fallbackIcon}"></i>`;
 }
 
 /* 资源加载失败事件不冒泡，用捕获阶段监听统一处理：依次换下一个 favicon 源，全部失败换成预设图标 */
-document.addEventListener('error', (event) => {
-    const img = event.target;
-    if (!img || img.tagName !== 'IMG' || !img.dataset || img.dataset.faviconSite === undefined) return;
+const faviconTimers = new WeakMap();
+const FAVICON_LOAD_TIMEOUT = 3500;
+
+function clearFaviconTimer(img) {
+    const timer = faviconTimers.get(img);
+    if (timer) {
+        clearTimeout(timer);
+        faviconTimers.delete(img);
+    }
+}
+
+function armFaviconTimer(img) {
+    clearFaviconTimer(img);
+    const timer = setTimeout(() => {
+        faviconTimers.delete(img);
+        if (!img.isConnected) return;
+        if (img.complete && img.naturalWidth > 0) return;
+        /* 远端图标服务可能长时间无响应：超时后直接换下一个候选源 */
+        advanceFavicon(img);
+    }, FAVICON_LOAD_TIMEOUT);
+    faviconTimers.set(img, timer);
+}
+
+function advanceFavicon(img) {
     const list = buildFaviconCandidates(img.dataset.faviconSite);
     const nextStep = (parseInt(img.dataset.faviconStep, 10) || 0) + 1;
     if (nextStep < list.length) {
         img.dataset.faviconStep = String(nextStep);
         img.src = list[nextStep];
+        armFaviconTimer(img);
         return;
     }
+    clearFaviconTimer(img);
     const icon = document.createElement('i');
     icon.className = img.dataset.fallbackIcon || 'fas fa-globe';
     img.replaceWith(icon);
+}
+
+/* 渲染完成后为尚未结束的 favicon 图片挂上超时保护 */
+function watchFaviconImages(root) {
+    (root || document).querySelectorAll('img.site-favicon').forEach(img => {
+        if (faviconTimers.has(img)) return;
+        /* 已结束的加载（成功或失败）交给 load / error 事件处理，只为仍在加载中的图片挂超时 */
+        if (img.complete) return;
+        armFaviconTimer(img);
+    });
+}
+
+document.addEventListener('error', (event) => {
+    const img = event.target;
+    if (!img || img.tagName !== 'IMG' || !img.dataset || img.dataset.faviconSite === undefined) return;
+    advanceFavicon(img);
+}, true);
+
+document.addEventListener('load', (event) => {
+    const img = event.target;
+    if (!img || img.tagName !== 'IMG' || !img.dataset || img.dataset.faviconSite === undefined) return;
+    clearFaviconTimer(img);
 }, true);
 
 function cancelFaviconProbe() {
@@ -1049,6 +1095,7 @@ function renderPersonalWorks() {
         </a>`;
     }).join('');
     worksShowcaseEl.hidden = works.length === 0;
+    watchFaviconImages(worksGridEl);
 }
 
 /* 底部个人作品区：默认折叠，展开状态记在本地 */
@@ -1090,6 +1137,7 @@ function renderQuickSites() {
             <span class="quick-name">${escapeHtml(site.name)}</span>
         </a>`;
     }).join('');
+    watchFaviconImages(quickSitesEl);
 }
 
 /* 按当前 DOM 顺序回写常用栏排序（只在顺序确实变化时保存） */
@@ -1420,6 +1468,7 @@ function renderWebsites() {
         card.innerHTML = `<div class="website-icon" style="background-color:${escapeHtml(bgColor)};color:${escapeHtml(iconColor)}">${iconHtml}</div><div class="website-name">${safeName}</div><div class="website-desc">${escapeHtml(site.desc || '')}</div>`;
         websitesGrid.appendChild(card);
     });
+    watchFaviconImages(websitesGrid);
 }
 
 function resetAddForm() {

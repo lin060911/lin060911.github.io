@@ -3388,6 +3388,67 @@ body.has-scene footer {
     }
 }
 
+/* ------------------------------------------------------------
+   移动端性能优化
+   - 去掉大面积 backdrop-filter 与背景层的 blur 滤镜（滚动掉帧主因）
+   - 用更高不透明度的玻璃底色保持可读性，只保留搜索框与浮层的轻量模糊
+   ------------------------------------------------------------ */
+@media (max-width: 767px) {
+    :root {
+        --blur: none;
+        --blur-heavy: none;
+        --glass-bg: rgba(255, 255, 255, 0.72);
+        --glass-strong: rgba(255, 255, 255, 0.88);
+        --glass-soft: rgba(255, 255, 255, 0.58);
+    }
+
+    body.dark-mode {
+        --glass-bg: rgba(20, 27, 50, 0.78);
+        --glass-strong: rgba(22, 30, 56, 0.90);
+        --glass-soft: rgba(20, 27, 50, 0.60);
+    }
+
+    body.has-scene,
+    body[data-scene="image"] {
+        --glass-bg: rgba(12, 18, 38, 0.60);
+        --glass-strong: rgba(13, 20, 42, 0.78);
+        --glass-soft: rgba(12, 18, 38, 0.46);
+    }
+
+    /* 背景光斑本身已是柔和径向渐变：去掉 52px 大半径滤镜，缩小图层并放慢漂移 */
+    body::before,
+    body::after {
+        inset: -18%;
+        filter: none;
+        animation-duration: 48s;
+    }
+
+    /* 输入类控件不再叠加背景模糊 */
+    .input-group input,
+    .category-select,
+    .category-input,
+    .icon-picker-trigger,
+    .icon-live-preview,
+    .icon-picker-panel {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    /* 仅保留搜索框与临时浮层的轻量模糊 */
+    .search-bar {
+        -webkit-backdrop-filter: saturate(150%) blur(14px);
+        backdrop-filter: saturate(150%) blur(14px);
+    }
+
+    .bg-panel,
+    .search-suggestions,
+    .context-menu,
+    .toast {
+        -webkit-backdrop-filter: saturate(150%) blur(18px);
+        backdrop-filter: saturate(150%) blur(18px);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

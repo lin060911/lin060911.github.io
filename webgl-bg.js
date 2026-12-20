@@ -1090,6 +1090,14 @@
         reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     } catch (e) { reduceMotion = false; }
 
+    /* 移动端（窄屏 / 触屏小设备）：降低渲染分辨率、帧率与噪声八度，避免着色器填满率拖垮 GPU */
+    var lowPower = false;
+    try {
+        lowPower = !!(window.matchMedia && window.matchMedia('(max-width: 767px)').matches);
+    } catch (e) { lowPower = false; }
+    var TARGET_FPS = lowPower ? 24 : 30;
+    var MIN_FRAME = 1 / TARGET_FPS - 0.002;
+
     var states = {};
     var active = null;
     var rafId = 0;
@@ -1118,6 +1126,15 @@
         return sh;
     }
 
+    function fragmentSourceFor(kind) {
+        var src = FRAG_SOURCES[kind];
+        if (!lowPower || !src) return src;
+        /* 低性能设备减少 fbm / 折叠噪声的叠加层数，画面观感基本一致 */
+        return src
+            .replace('for (int i = 0; i < 5; i++)', 'for (int i = 0; i < 3; i++)')
+            .replace('for (int i = 0; i < 4; i++)', 'for (int i = 0; i < 3; i++)');
+    }
+
     function createState(canvas, kind, cacheKey) {
         if (!supported) return null;
         var key = cacheKey || kind;
@@ -1132,7 +1149,7 @@
         if (!gl) { warn('context', 'WebGL unavailable'); return null; }
 
         var vs = compile(gl, gl.VERTEX_SHADER, VERT);
-        var fs = compile(gl, gl.FRAGMENT_SHADER, FRAG_SOURCES[kind]);
+        var fs = compile(gl, gl.FRAGMENT_SHADER, fragmentSourceFor(kind));
         if (!vs || !fs) return null;
         var prog = gl.createProgram();
         if (!prog) return null;
@@ -1175,22 +1192,22 @@
     function resizeState(st) {
         var w = st.canvas.clientWidth || window.innerWidth || 1;
         var h = st.canvas.clientHeight || window.innerHeight || 1;
-        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var dpr = Math.min(window.devicePixelRatio || 1, lowPower ? 1.25 : 2);
         var scale = dpr;
-        var maxPixels = 2400000;
+        var maxPixels = lowPower ? 640000 : 2400000;
         if (st.kind === 'fog' || st.kind === 'aurora' || st.kind === 'moon') {
             // 烟雾 / 极光 / 月夜按半尺寸画布绘制，再放大显示
-            scale = dpr * 0.5;
-            maxPixels = 1200000;
+            scale = dpr * (lowPower ? 0.42 : 0.5);
+            maxPixels = lowPower ? 360000 : 1200000;
         } else if (st.kind === 'ripple') {
-            scale = dpr * 0.85;
-            maxPixels = 1600000;
+            scale = dpr * (lowPower ? 0.7 : 0.85);
+            maxPixels = lowPower ? 480000 : 1600000;
         } else if (st.kind === 'latent' || st.kind === 'latentsoft') {
-            maxPixels = 1800000;
+            maxPixels = lowPower ? 560000 : 1800000;
         }
         var pixels = w * h * scale * scale;
         if (pixels > maxPixels) scale *= Math.sqrt(maxPixels / pixels);
-        scale = Math.max(0.5, scale);
+        scale = Math.max(lowPower ? 0.4 : 0.5, scale);
         var cw = Math.max(1, Math.round(w * scale));
         var ch = Math.max(1, Math.round(h * scale));
         if (st.canvas.width !== cw || st.canvas.height !== ch) {
@@ -1485,7 +1502,7 @@
         var st = active;
         if (!st.lastDraw) { st.lastDraw = now; return; }
         var elapsed = (now - st.lastDraw) / 1000;
-        if (elapsed < 1 / 30 - 0.002) return;
+        if (elapsed < MIN_FRAME) return;
         st.lastDraw = now;
         var dt = Math.min(0.1, elapsed);
         activity *= Math.exp(-dt * 1.4);
@@ -1574,7 +1591,7 @@
         var st = preview;
         if (!st.lastDraw) { st.lastDraw = now; return; }
         var elapsed = (now - st.lastDraw) / 1000;
-        if (elapsed < 1 / 30 - 0.002) return;
+        if (elapsed < MIN_FRAME) return;
         st.lastDraw = now;
         var dt = Math.min(0.1, elapsed);
         st.clock += dt;
