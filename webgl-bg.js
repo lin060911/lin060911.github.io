@@ -85,6 +85,7 @@
         'uniform float uSat;',
         'uniform float uBri;',
         'uniform float uPx;',
+        'uniform float uSmooth;',
         'uniform float uScale;',
         'uniform float uGrainZoom;',
         'uniform float uOpacity;',
@@ -167,11 +168,18 @@
         '    vec2 size = uRes;',
         '    vec2 pos = vec2(vUv.x, 1.0 - vUv.y) * size;',
         '    vec3 col = meshAt(pos, size);',
-        '    float px = max(0.5, uPx * uScale);',
-        '    px = max(1.0, floor(px + 0.5));',
-        '    vec2 g = (pos - 0.5 * size) / px;',
-        '    vec2 cell = (floor(g) + 0.5) * px / uScale;',
-        '    float res = step(0.5, warpAt(vec2(cell.x, -cell.y)) + bayer4(floor(g)) - 0.5);',
+        '    float res;',
+        '    if (uSmooth > 0.5) {',
+        '        vec2 smoothCell = (pos - 0.5 * size) / max(uScale, 0.001);',
+        '        float wv = warpAt(vec2(smoothCell.x, -smoothCell.y));',
+        '        res = smoothstep(0.18, 0.92, wv);',
+        '    } else {',
+        '        float px = max(0.5, uPx * uScale);',
+        '        px = max(1.0, floor(px + 0.5));',
+        '        vec2 g = (pos - 0.5 * size) / px;',
+        '        vec2 cell = (floor(g) + 0.5) * px / uScale;',
+        '        res = step(0.5, warpAt(vec2(cell.x, -cell.y)) + bayer4(floor(g)) - 0.5);',
+        '    }',
         '    vec3 band = mix(uBack.rgb, uFront.rgb, res);',
         '    col = mix(col, softLight(col, band), uOpacity);',
         '    col = mix(col, uBg.rgb, uOver);',
@@ -757,16 +765,18 @@
     ].join('\n');
 
     var UNIFORM_NAMES = {
-        latent: [ 'uRes', 'uTime', 'uMeshTime', 'uMeshZoom', 'uDistortion', 'uSwirl', 'uSat', 'uBri', 'uPx', 'uScale', 'uGrainZoom', 'uOpacity', 'uOver', 'uBg', 'uBack', 'uFront', 'uC0', 'uC1', 'uC2', 'uC3', 'uC4', 'uC5' ],
+        latent: [ 'uRes', 'uTime', 'uMeshTime', 'uMeshZoom', 'uDistortion', 'uSwirl', 'uSat', 'uBri', 'uPx', 'uSmooth', 'uScale', 'uGrainZoom', 'uOpacity', 'uOver', 'uBg', 'uBack', 'uFront', 'uC0', 'uC1', 'uC2', 'uC3', 'uC4', 'uC5' ],
         silk: [ 'uRes', 'uTime', 'uBass', 'uHigh', 'uDeep', 'uC1', 'uC2', 'uC3', 'uC4', 'uPointer', 'uPull' ],
         fog: [ 'uRes', 'uTime', 'uBass', 'uDeep', 'uFog' ],
         aurora: [ 'uRes', 'uTime', 'uBass', 'uDeep', 'uA', 'uB', 'uC' ],
         ripple: [ 'uRes', 'uTime', 'uBass', 'uDeep', 'uA', 'uB', 'uC', 'uDrops', 'uLeaves' ],
         moon: [ 'uRes', 'uTime', 'uBass', 'uDeep', 'uA', 'uB', 'uC', 'uDrops' ]
     };
+    UNIFORM_NAMES.latentsoft = UNIFORM_NAMES.latent;
 
     var FRAG_SOURCES = {
         latent: LATENT_FRAG,
+        latentsoft: LATENT_FRAG,
         silk: SILK_FRAG,
         fog: FOG_FRAG,
         aurora: AURORA_FRAG,
@@ -860,6 +870,22 @@
         return [ Math.min(1, full[0] * k), Math.min(1, full[1] * k), Math.min(1, full[2] * k) ];
     }
 
+    /* 场景配色通用调色：近灰（s<=0.12）保持中性灰，彩色保留色相并按场景给定范围提饱和。 */
+    function tintTone(rgb, lum, minS, maxS, boost) {
+        var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
+        var s = hsv[1];
+        if (s > 0.05) s = Math.min(Math.max(s * (boost || 1.15), minS == null ? 0.22 : minS), maxS == null ? 0.8 : maxS);
+        else s = 0;
+        var full = hsvToRgb(hsv[0], s, 1);
+        var k = lum / Math.max(lumaOf(full), 1e-3);
+        return [ Math.min(1, full[0] * k), Math.min(1, full[1] * k), Math.min(1, full[2] * k) ];
+    }
+
+    /* 高光 / 月亮等亮部：调亮后向白色提一点，保留色相 */
+    function glowTone(rgb, lum, white) {
+        return mixRgb(tintTone(rgb, lum, 0.25, 0.72, 1.15), [ 1, 1, 1 ], white == null ? 0.18 : white);
+    }
+
     /* 主题色（地块三态色系）转 5 色基础盘：[ground, more0..more3]。 */
     function baseColors(theme, kind) {
         var out = [];
@@ -875,9 +901,22 @@
         return out;
     }
 
-    /* 隐现配色：[bg, back, front, mesh0..mesh5]，与着色器 uniform 顺序一致。 */
+    /* 隐现配色：[bg, back, front, mesh0..mesh5]，与着色器 uniform 顺序一致。
+       场景色系输入顺序：[主网格色, 底色, 亮色]，底色作为暗部基底。 */
     function latentColors(theme) {
-        var base = baseColors(theme, 'latent');
+        var base;
+        if (theme && theme.length >= 3) {
+            var mainC = rgbOf(theme[0]), groundC = rgbOf(theme[1]), hiC = rgbOf(theme[2]);
+            base = [
+                groundC,
+                mainC,
+                hiC,
+                mixRgb(mainC, hiC, 0.5),
+                mixRgb(mixRgb(groundC, mainC, 0.5), hiC, 0.35)
+            ];
+        } else {
+            base = baseColors(null, 'latent');
+        }
         var ground = base[0];
         var more = base.slice(1, 5);
         var tones = [ 0.30, 0.22, 0.34, 0.18 ];
@@ -898,9 +937,21 @@
         return [ toneColor(ground, 0.05), toneColor(ground, 0.18), front ].concat(mesh);
     }
 
-    /* 丝绸配色：[deep, c1, c2, c3, c4]。 */
+    /* 丝绸配色：[deep, c1, c2, c3, c4]。
+       场景色系输入顺序：[主绸带色, 辅绸带色, 亮带色]，深底由主辅混合压暗得到。 */
     function silkColors(theme) {
-        var base = baseColors(theme, 'silk');
+        if (theme && theme.length >= 3) {
+            var mainS = rgbOf(theme[0]), auxS = rgbOf(theme[1]), hiS = rgbOf(theme[2]);
+            var deepS = toneColor(mixRgb(mainS, auxS, 0.25), 0.10);
+            return [
+                deepS,
+                tintTone(mainS, 0.26, 0.22, 0.82, 1.2),
+                tintTone(mixRgb(mainS, auxS, 0.55), 0.36, 0.2, 0.78, 1.15),
+                tintTone(auxS, 0.48, 0.2, 0.78, 1.15),
+                glowTone(hiS, 0.78, 0.2)
+            ];
+        }
+        var base = baseColors(null, 'silk');
         var ground = base[0];
         var more = base.slice(1, 5);
         var deep = toneColor(ground, 0.12);
@@ -911,24 +962,37 @@
         return [ deep ].concat(cs);
     }
 
-    /* 单色场景取主题色：开启主题色变化时取色系里的「正常」色，否则用自带基准色。 */
-    function tintFor(kind, theme) {
-        if (theme && theme.length >= 3) return rgbOf(theme[0]);
-        return rgbOf(OWN_TINTS[kind]);
-    }
+    /* 各动态背景的配色映射：
+       每个场景接收自己的 2~3 个输入色（由 bg.js 按场景定义并传入），
+       没有传入色系（默认）时沿用背景自带配色。 */
 
-    /* 烟雾配色：[deep, fog]。 */
+    /* 烟雾配色：[deep, fog]；输入 [雾色, 深底色]。 */
     function fogColors(theme) {
-        var rgb = tintFor('fog', theme);
+        if (theme && theme.length >= 2) {
+            return [
+                toneColor(rgbOf(theme[1]), 0.10),
+                tintTone(rgbOf(theme[0]), 0.46, 0.2, 0.75, 1.25)
+            ];
+        }
+        var rgb = rgbOf(OWN_TINTS.fog);
         var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
         var h = hsv[0], s = hsv[1];
         if (s > 0.12) s = Math.min(Math.max(s * 1.3, 0.6), 0.85);
         return [ hsvToRgb(h, s, 0.30), hsvToRgb(h, s * 0.6, 0.72) ];
     }
 
-    /* 极光配色：[deep, A, B, C]。 */
+    /* 极光配色：[deep, A, B, C]；输入 [光带主色, 副光带色, 光芯高光]。 */
     function auroraColors(theme) {
-        var rgb = tintFor('aurora', theme);
+        if (theme && theme.length >= 3) {
+            var mainA = rgbOf(theme[0]), auxA = rgbOf(theme[1]), coreA = rgbOf(theme[2]);
+            return [
+                toneColor(mixRgb(mainA, auxA, 0.25), 0.08),
+                tintTone(mainA, 0.74, 0.25, 0.88, 1.4),
+                tintTone(auxA, 0.66, 0.22, 0.85, 1.35),
+                glowTone(coreA, 0.9, 0.22)
+            ];
+        }
+        var rgb = rgbOf(OWN_TINTS.aurora);
         var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
         var h = hsv[0], s0 = hsv[1], s = s0;
         if (s > 0.12) s = Math.min(Math.max(s * 1.3, 0.6), 0.85);
@@ -945,9 +1009,19 @@
         return [ deep, a, b, c ];
     }
 
-    /* 波纹配色：[deep, A, B, C]。 */
+    /* 波纹配色：[deep, A, B, C]；输入 [水色, 深水底色, 焦散高光]。 */
     function rippleColors(theme) {
-        var rgb = tintFor('ripple', theme);
+        if (theme && theme.length >= 3) {
+            var water = rgbOf(theme[0]), deep0 = rgbOf(theme[1]), hiR = rgbOf(theme[2]);
+            /* 预设色系整体压低明度与饱和度，避免整屏过艳 */
+            return [
+                toneColor(deep0, 0.24),
+                tintTone(water, 0.40, 0.16, 0.58, 1.02),
+                tintTone(mixRgb(water, hiR, 0.2), 0.50, 0.14, 0.55, 1.0),
+                glowTone(hiR, 0.86, 0.2)
+            ];
+        }
+        var rgb = rgbOf(OWN_TINTS.ripple);
         var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
         var h = hsv[0], s = hsv[1];
         var sat = 0.8 - 0.36 * Math.max(0, Math.cos(h * Math.PI / 180));
@@ -959,9 +1033,18 @@
         return [ tone(0, 1, 0.41), tone(-3, 0.92, 0.49), tone(-6, 0.8, 0.58), hsvToRgb(h, 0.06, 1) ];
     }
 
-    /* 月夜配色：[deep, A, B, C]。 */
+    /* 月夜配色：[deep, A, B, C]；输入 [月色光晕, 夜空底色, 月面与星辉]。 */
     function moonColors(theme) {
-        var rgb = tintFor('moon', theme);
+        if (theme && theme.length >= 3) {
+            var glowM = rgbOf(theme[0]), nightM = rgbOf(theme[1]), faceM = rgbOf(theme[2]);
+            return [
+                toneColor(nightM, 0.065),
+                tintTone(glowM, 0.36, 0.3, 0.86, 1.3),
+                tintTone(mixRgb(glowM, faceM, 0.35), 0.56, 0.22, 0.8, 1.2),
+                glowTone(faceM, 0.88, 0.2)
+            ];
+        }
+        var rgb = rgbOf(OWN_TINTS.moon);
         var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
         var h = hsv[0], s0 = hsv[1], s = s0;
         if (s > 0.12) s = Math.min(Math.max(s * 1.3, 0.6), 0.85);
@@ -979,7 +1062,7 @@
     }
 
     function computeColors(kind, theme) {
-        if (kind === 'latent') return latentColors(theme);
+        if (kind === 'latent' || kind === 'latentsoft') return latentColors(theme);
         if (kind === 'silk') return silkColors(theme);
         if (kind === 'fog') return fogColors(theme);
         if (kind === 'aurora') return auroraColors(theme);
@@ -1102,7 +1185,7 @@
         } else if (st.kind === 'ripple') {
             scale = dpr * 0.85;
             maxPixels = 1600000;
-        } else if (st.kind === 'latent') {
+        } else if (st.kind === 'latent' || st.kind === 'latentsoft') {
             maxPixels = 1800000;
         }
         var pixels = w * h * scale * scale;
@@ -1146,7 +1229,7 @@
             setColor(gl, loc.uC4, colors[4]);
             gl.uniform4f(loc.uPointer, p.x, p.y, p.force, 0);
             gl.uniform2f(loc.uPull, p.vx, p.vy);
-        } else if (st.kind === 'latent') {
+        } else if (st.kind === 'latent' || st.kind === 'latentsoft') {
             var power = 0.12 + 0.2 * activity + 0.05 * Math.sin(st.clock * 0.37);
             var mid = 0.18 + 0.25 * activity + 0.06 * Math.sin(st.clock * 0.29 + 1.3);
             gl.uniform1f(loc.uTime, st.grainTime);
@@ -1157,6 +1240,7 @@
             gl.uniform1f(loc.uSat, 1.04 + 0.34 * mid);
             gl.uniform1f(loc.uBri, 0.94 + 0.16 * power);
             gl.uniform1f(loc.uPx, 2.5);
+            gl.uniform1f(loc.uSmooth, st.kind === 'latentsoft' ? 1 : 0);
             gl.uniform1f(loc.uScale, st.scale);
             gl.uniform1f(loc.uGrainZoom, 1.015 + 0.025 * activity);
             gl.uniform1f(loc.uOpacity, Math.min(1, 0.55 * (1 + 0.45 * activity)));
@@ -1409,7 +1493,7 @@
         st.clock += dt;
         if (st.kind === 'silk') {
             stepPointer(st, dt);
-        } else if (st.kind === 'latent') {
+        } else if (st.kind === 'latent' || st.kind === 'latentsoft') {
             st.meshTime += dt * (0.3 + 1.6 * activity);
             st.grainTime += dt * (0.1 + 0.6 * activity);
         } else if (st.kind === 'ripple' || st.kind === 'moon') {
@@ -1431,7 +1515,7 @@
 
     function start(canvas, kind, theme) {
         stop();
-        currentTheme = (theme && theme.length >= 3) ? theme.slice(0, 3) : null;
+        currentTheme = (theme && theme.length >= 2) ? theme.slice() : null;
         if (!canvas || !FRAG_SOURCES[kind]) return false;
         var st = createState(canvas, kind);
         if (!st) return false;
@@ -1458,7 +1542,7 @@
     }
 
     function setPalette(theme) {
-        currentTheme = (theme && theme.length >= 3) ? theme.slice(0, 3) : null;
+        currentTheme = (theme && theme.length >= 2) ? theme.slice() : null;
         for (var key in states) {
             if (!Object.prototype.hasOwnProperty.call(states, key)) continue;
             var st = states[key];
@@ -1494,7 +1578,7 @@
         st.lastDraw = now;
         var dt = Math.min(0.1, elapsed);
         st.clock += dt;
-        if (st.kind === 'latent') {
+        if (st.kind === 'latent' || st.kind === 'latentsoft') {
             st.meshTime += dt * 0.32;
             st.grainTime += dt * 0.14;
         } else if (st.kind === 'ripple' || st.kind === 'moon') {
@@ -1510,7 +1594,7 @@
      * 调用方需先显示画布并保证有非零布局尺寸。
      * @param {HTMLCanvasElement} canvas 预览画布
      * @param {string} kind 着色器名：silk / latent / aurora / fog / ripple / moon
-     * @param {?Array<string>} theme 三态主题色（可选，空则用背景自带配色）
+     * @param {?Array<string>} theme 场景配色（可选，空则用背景自带配色）
      * @returns {boolean} 是否成功启动
      */
     function startPreview(canvas, kind, theme) {
@@ -1519,7 +1603,7 @@
         var st = createState(canvas, kind, 'preview:' + kind);
         if (!st) return false;
         preview = st;
-        st.targetColors = computeColors(kind, (theme && theme.length >= 3) ? theme.slice(0, 3) : null);
+        st.targetColors = computeColors(kind, (theme && theme.length >= 2) ? theme.slice() : null);
         st.colorsNow = copyColors(st.targetColors);
         resizeState(st);
         if (kind === 'ripple' || kind === 'moon') initRippleState(st);

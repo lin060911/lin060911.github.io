@@ -10,6 +10,7 @@
 </head>
 <body>
     <canvas id="bgCanvas" aria-hidden="true"></canvas>
+    <div id="bgImage" class="bg-image-layer" aria-hidden="true"></div>
 
     <div class="container">
         <header>
@@ -23,43 +24,53 @@
                             <div class="bg-panel-title">背景效果</div>
                             <div class="bg-options" id="bgOptions">
                             <button type="button" class="bg-option" data-scene="none" role="menuitemradio">
-                                <span class="bg-swatch swatch-none"></span>
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-sun"></i></span>
                                 <span class="bg-name">浅色</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
                             <button type="button" class="bg-option" data-scene="dark" role="menuitemradio">
-                                <span class="bg-swatch swatch-dark"></span>
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-circle-half-stroke"></i></span>
                                 <span class="bg-name">深色</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
                             <button type="button" class="bg-option" data-scene="aurora" role="menuitemradio">
-                                <span class="bg-swatch swatch-aurora"></span>
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-rainbow"></i></span>
                                 <span class="bg-name">极光</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
                             <button type="button" class="bg-option" data-scene="silk" role="menuitemradio">
-                                <span class="bg-swatch swatch-silk"></span>
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-feather-pointed"></i></span>
                                 <span class="bg-name">丝绸</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
                             <button type="button" class="bg-option" data-scene="fog" role="menuitemradio">
-                                <span class="bg-swatch swatch-fog"></span>
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-smog"></i></span>
                                 <span class="bg-name">烟雾</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
                             <button type="button" class="bg-option" data-scene="ripple" role="menuitemradio">
-                                <span class="bg-swatch swatch-ripple"></span>
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-water"></i></span>
                                 <span class="bg-name">波纹</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
                             <button type="button" class="bg-option" data-scene="moon" role="menuitemradio">
-                                <span class="bg-swatch swatch-moon"></span>
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-moon"></i></span>
                                 <span class="bg-name">月夜</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
                             <button type="button" class="bg-option" data-scene="latent" role="menuitemradio">
-                                <span class="bg-swatch swatch-latent"></span>
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-braille"></i></span>
                                 <span class="bg-name">隐现</span>
+                                <i class="fas fa-check bg-check"></i>
+                            </button>
+                            <button type="button" class="bg-option" data-scene="latentsoft" role="menuitemradio">
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-wind"></i></span>
+                                <span class="bg-name">朦胧</span>
+                                <i class="fas fa-check bg-check"></i>
+                            </button>
+                            <button type="button" class="bg-option" data-scene="image" role="menuitemradio">
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-image"></i></span>
+                                <span class="bg-name">自定义图片</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
                             </div>
@@ -71,26 +82,28 @@
                                 <span class="bg-palette-note">仅动态背景生效</span>
                             </div>
                             <div class="bg-palette-presets" id="bgPalettePresets" role="radiogroup" aria-label="预设色系"></div>
-                            <div class="bg-palette-custom" id="bgPaletteCustom" title="自定义主色 / 辅色 / 高光色">
+                            <div class="bg-palette-custom" id="bgPaletteCustom" title="自定义当前背景的配色">
                                 <span class="bg-custom-label"><i class="fas fa-sliders"></i> 自定义</span>
-                                <div class="bg-custom-inputs">
-                                    <label class="bg-color-field" title="主色">
-                                        <span>主</span>
-                                        <input type="color" id="paletteColor0" aria-label="主色">
-                                    </label>
-                                    <label class="bg-color-field" title="辅色">
-                                        <span>辅</span>
-                                        <input type="color" id="paletteColor1" aria-label="辅色">
-                                    </label>
-                                    <label class="bg-color-field" title="高光色">
-                                        <span>亮</span>
-                                        <input type="color" id="paletteColor2" aria-label="高光色">
-                                    </label>
-                                </div>
+                                <div class="bg-custom-inputs" id="bgCustomInputs"></div>
                             </div>
+                            </div>
+
+                        <div class="bg-image-panel" id="bgImagePanel">
+                            <div class="bg-image-head">
+                                <span class="bg-palette-title">自定义背景图</span>
+                                <span class="bg-palette-note">仅保存在本机</span>
+                            </div>
+                            <div class="bg-image-preview" id="bgImagePreview" role="button" tabindex="0" title="点击选择图片">
+                                <span>点击选择图片</span>
+                            </div>
+                            <div class="bg-image-actions">
+                                <button type="button" class="bg-image-btn primary" id="bgImagePick"><i class="fas fa-upload"></i> 选择图片</button>
+                                <button type="button" class="bg-image-btn" id="bgImageClear"><i class="fas fa-trash-can"></i> 清除</button>
+                            </div>
+                            <input type="file" id="bgImageInput" accept="image/*" hidden>
+                        </div>
                         </div>
                     </div>
-                </div>
                 <div class="btn-clear" id="resetBtn" title="重置所有数据">
                     <i class="fas fa-rotate-left"></i>
                 </div>
@@ -174,8 +187,14 @@
                             </div>
                         </div>
 
-                        <div class="icon-picker-container">
-                            <label style="display:block;margin-bottom:6px;font-weight:500;font-size:13px;color:var(--text-color);">选择图标（可选）</label>
+                        <div class="icon-picker-container mode-favicon" id="iconPickerContainer">
+                            <label style="display:block;margin-bottom:8px;font-weight:500;font-size:13px;color:var(--text-color);">图标</label>
+
+                            <div class="icon-source-switch" id="iconSourceSwitch" role="group" aria-label="图标来源">
+                                <button type="button" class="icon-source-btn active" data-source="favicon" aria-pressed="true"><i class="fas fa-globe"></i> 网站图标</button>
+                                <button type="button" class="icon-source-btn" data-source="preset" aria-pressed="false"><i class="fas fa-icons"></i> 预设图标</button>
+                            </div>
+                            <div class="favicon-tip" id="faviconStatus">输入网址后自动获取该网站的图标</div>
 
                             <div class="icon-live-preview">
                                 <span class="preview-label">预览：</span>

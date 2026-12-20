@@ -206,6 +206,9 @@ const clearSearchBtn = document.getElementById('clearSearch');
 const resetBtn = document.getElementById('resetBtn');
 const customHeader = document.getElementById('customHeader');
 const customBody = document.getElementById('customBody');
+const iconPickerContainer = document.getElementById('iconPickerContainer');
+const iconSourceSwitch = document.getElementById('iconSourceSwitch');
+const faviconStatusEl = document.getElementById('faviconStatus');
 const iconPickerTrigger = document.getElementById('iconPickerTrigger');
 const iconPickerPanel = document.getElementById('iconPickerPanel');
 const iconGrid = document.getElementById('iconGrid');
@@ -222,6 +225,10 @@ const engineMenu = document.getElementById('engineMenu');
 let currentCategory = '全部';
 let currentEngine = SEARCH_ENGINES[0];
 let selectedIcon = null;
+let iconMode = 'favicon'; // 'favicon' 使用网站自身图标，'preset' 使用预设图标
+let previewFavicon = { status: 'idle', url: '' };
+let faviconProbeTimer = null;
+let faviconProbeSeq = 0;
 let selectedIconColor = '#ffffff';
 let selectedBgColor = '#4a6de5';
 let editingSiteId = null;
@@ -418,7 +425,7 @@ function renderSuggestions(query) {
         sites.forEach((site) => {
             const iconStyle = `background:${site.color || '#4a6de5'};color:${site.iconColor || '#ffffff'}`;
             html += `<button class="suggestion-item" data-type="site" data-url="${site.url}">
-                <div class="sug-icon" style="${iconStyle}">${site.image ? `<img src="${site.image}" alt="">` : (site.icon ? `<i class="${site.icon}"></i>` : `<i class="fas fa-globe"></i>`)}</div>
+                <div class="sug-icon" style="${iconStyle}">${getSiteIconHtml(site)}</div>
                 <div class="sug-text"><div class="sug-name">${site.name}</div><div class="sug-url">${site.desc} · ${site.category}</div></div>
                 <span class="sug-action"><i class="fas fa-arrow-right"></i></span></button>`;
         });
@@ -576,6 +583,153 @@ function getSelectedCategory() {
     return siteCategorySelect.value.trim() || '其他';
 }
 
+/* ---------- 网站图标（favicon）：自动获取自定义网站的图标 ---------- */
+/* 候选地址：优先站点自身的 /favicon.ico，失败后依次尝试可跨域加载的图标服务 */
+function buildFaviconCandidates(rawUrl) {
+    let u;
+    try { u = new URL(String(rawUrl || '').trim()); } catch (e) { return []; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return [];
+    const host = u.hostname;
+    if (!host) return [];
+    return [
+        u.origin + '/favicon.ico',
+        'https://favicon.im/' + host + '?larger=true',
+        'https://icons.duckduckgo.com/ip3/' + host + '.ico',
+        'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=64'
+    ];
+}
+
+/* 生成站点图标 HTML：自定义站点选了「网站图标」时先加载 favicon，全部失败再由全局 error 监听回退为预设图标 */
+function getSiteIconHtml(site) {
+    if (site.image) return `<img src="${escapeHtml(site.image)}" alt="">`;
+    const fallbackIcon = escapeHtml(site.icon || 'fas fa-globe');
+    if (site.iconMode === 'favicon') {
+        const list = buildFaviconCandidates(site.url);
+        if (list.length) {
+            return `<img class="site-favicon" src="${escapeHtml(list[0])}" alt="" referrerpolicy="no-referrer" data-favicon-site="${escapeHtml(site.url)}" data-favicon-step="0" data-fallback-icon="${fallbackIcon}">`;
+        }
+    }
+    return `<i class="${fallbackIcon}"></i>`;
+}
+
+/* 资源加载失败事件不冒泡，用捕获阶段监听统一处理：依次换下一个 favicon 源，全部失败换成预设图标 */
+document.addEventListener('error', (event) => {
+    const img = event.target;
+    if (!img || img.tagName !== 'IMG' || !img.dataset || img.dataset.faviconSite === undefined) return;
+    const list = buildFaviconCandidates(img.dataset.faviconSite);
+    const nextStep = (parseInt(img.dataset.faviconStep, 10) || 0) + 1;
+    if (nextStep < list.length) {
+        img.dataset.faviconStep = String(nextStep);
+        img.src = list[nextStep];
+        return;
+    }
+    const icon = document.createElement('i');
+    icon.className = img.dataset.fallbackIcon || 'fas fa-globe';
+    img.replaceWith(icon);
+}, true);
+
+function cancelFaviconProbe() {
+    clearTimeout(faviconProbeTimer);
+    faviconProbeTimer = null;
+    faviconProbeSeq++;
+}
+
+function scheduleFaviconProbe(delay) {
+    clearTimeout(faviconProbeTimer);
+    faviconProbeTimer = setTimeout(() => {
+        faviconProbeTimer = null;
+        probeFaviconForPreview();
+    }, delay || 0);
+}
+
+function updateFaviconTip() {
+    if (!faviconStatusEl) return;
+    const useFavicon = iconMode === 'favicon';
+    faviconStatusEl.hidden = !useFavicon;
+    if (!useFavicon) return;
+    let text;
+    if (previewFavicon.status === 'loading') text = '正在获取网站图标…';
+    else if (previewFavicon.status === 'ok') text = '已获取网站图标，保存后显示在卡片上';
+    else if (previewFavicon.status === 'fail') text = '未获取到网站图标，将改用预设图标显示';
+    else if (siteUrlInput && siteUrlInput.value.trim()) text = '请输入完整有效的网址（如 https://example.com）';
+    else text = '输入网址后自动获取该网站图标，未获取到时回退为预设图标';
+    faviconStatusEl.textContent = text;
+    faviconStatusEl.classList.toggle('warn', previewFavicon.status === 'fail');
+    refreshPanelHeight();
+}
+
+/* 在表单里探测一次 favicon 用于预览（与卡片使用同一组候选地址） */
+function probeFaviconForPreview() {
+    if (iconMode !== 'favicon') return;
+    const token = ++faviconProbeSeq;
+    const raw = siteUrlInput ? siteUrlInput.value.trim() : '';
+    const parsed = raw ? normalizeSiteUrl(raw) : { error: 'empty' };
+    if (!raw || parsed.error) {
+        previewFavicon = { status: 'idle', url: '' };
+        updateLivePreview();
+        return;
+    }
+    const list = buildFaviconCandidates(parsed.url);
+    if (!list.length) {
+        previewFavicon = { status: 'idle', url: '' };
+        updateLivePreview();
+        return;
+    }
+    previewFavicon = { status: 'loading', url: '' };
+    updateLivePreview();
+    let idx = 0;
+    const tryNext = () => {
+        if (token !== faviconProbeSeq || iconMode !== 'favicon') return;
+        if (idx >= list.length) {
+            previewFavicon = { status: 'fail', url: '' };
+            updateLivePreview();
+            return;
+        }
+        const candidate = list[idx++];
+        const probe = new Image();
+        let settled = false;
+        const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (token !== faviconProbeSeq || iconMode !== 'favicon') return;
+            if (ok) {
+                previewFavicon = { status: 'ok', url: candidate };
+                updateLivePreview();
+            } else {
+                tryNext();
+            }
+        };
+        const timer = setTimeout(() => finish(false), 4500);
+        probe.referrerPolicy = 'no-referrer';
+        probe.onload = () => finish(true);
+        probe.onerror = () => finish(false);
+        probe.src = candidate;
+    };
+    tryNext();
+}
+
+function setIconMode(mode, opts) {
+    iconMode = mode === 'preset' ? 'preset' : 'favicon';
+    if (iconPickerContainer) iconPickerContainer.classList.toggle('mode-favicon', iconMode === 'favicon');
+    if (iconSourceSwitch) {
+        Array.prototype.forEach.call(iconSourceSwitch.querySelectorAll('.icon-source-btn'), (btn) => {
+            const on = btn.dataset.source === iconMode;
+            btn.classList.toggle('active', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    }
+    if (iconMode === 'preset') {
+        cancelFaviconProbe();
+        previewFavicon = { status: 'idle', url: '' };
+        if (iconPickerPanel) iconPickerPanel.classList.remove('show');
+        if (iconPickerTrigger) iconPickerTrigger.classList.remove('open');
+    } else if (!opts || !opts.silent) {
+        scheduleFaviconProbe(0);
+    }
+    updateLivePreview();
+}
+
 function getPreviewIconClass() {
     if (selectedIcon) return selectedIcon.icon;
     if (editingSiteId && editingBaseIcon) return editingBaseIcon;
@@ -583,14 +737,32 @@ function getPreviewIconClass() {
 }
 
 function updateLivePreview() {
+    const useFavicon = iconMode === 'favicon';
+    const favUrl = useFavicon && previewFavicon.status === 'ok' ? previewFavicon.url : '';
     const iconClass = getPreviewIconClass();
-    const iconHTML = `<i class="${iconClass}"></i>`;
+    const iconHTML = favUrl
+        ? `<img class="favicon-img" src="${escapeHtml(favUrl)}" alt="">`
+        : `<i class="${iconClass}"></i>`;
     const previewStyle = `background:${selectedBgColor};color:${selectedIconColor}`;
     iconLivePreview.style.cssText = previewStyle;
     iconLivePreview.innerHTML = iconHTML;
     selectedIconPreview.style.cssText = previewStyle;
     selectedIconPreview.innerHTML = iconHTML;
-    if (selectedIcon) {
+
+    const fallbackLabel = selectedIcon ? selectedIcon.label : '默认图标';
+    if (useFavicon) {
+        if (favUrl) {
+            selectedIconName.textContent = '网站图标';
+            selectedIconName.classList.remove('placeholder');
+            previewDesc.textContent = '已获取该网站图标';
+        } else {
+            selectedIconName.textContent = '网站图标（自动获取）';
+            selectedIconName.classList.add('placeholder');
+            if (previewFavicon.status === 'loading') previewDesc.textContent = '正在获取网站图标…';
+            else if (previewFavicon.status === 'fail') previewDesc.textContent = `未获取到，回退为「${fallbackLabel}」`;
+            else previewDesc.textContent = '输入网址后自动获取';
+        }
+    } else if (selectedIcon) {
         selectedIconName.textContent = selectedIcon.label;
         selectedIconName.classList.remove('placeholder');
         previewDesc.textContent = `${selectedIcon.label} · 图案${selectedIconColor} · 背景${selectedBgColor}`;
@@ -603,6 +775,7 @@ function updateLivePreview() {
         selectedIconName.classList.add('placeholder');
         previewDesc.textContent = `默认图标 · 图案${selectedIconColor} · 背景${selectedBgColor}`;
     }
+    updateFaviconTip();
 }
 
 function renderIconGrid() {
@@ -684,6 +857,23 @@ function initIconPicker() {
         iconPickerTrigger.classList.toggle('open', isOpen);
         refreshPanelHeight();
     });
+    if (iconSourceSwitch) {
+        iconSourceSwitch.addEventListener('click', (e) => {
+            const btn = e.target.closest('.icon-source-btn');
+            if (!btn) return;
+            if (btn.dataset.source === iconMode) return;
+            setIconMode(btn.dataset.source);
+            refreshPanelHeight();
+        });
+    }
+    if (siteUrlInput) {
+        siteUrlInput.addEventListener('input', () => {
+            if (iconMode === 'favicon') scheduleFaviconProbe(450);
+        });
+        siteUrlInput.addEventListener('change', () => {
+            if (iconMode === 'favicon') scheduleFaviconProbe(0);
+        });
+    }
     ['#iconColorRow', '#bgColorRow'].forEach(selector => {
         const row = document.querySelector(selector);
         if (!row) return;
@@ -771,6 +961,8 @@ editSite.addEventListener('click', () => {
     syncColorUI();
     renderIconGrid();
     editingSiteId = currentSite.id;
+    setIconMode(currentSite.iconMode === 'favicon' ? 'favicon' : 'preset', { silent: true });
+    if (iconMode === 'favicon') scheduleFaviconProbe(0);
     updateLivePreview();
     addSiteBtn.innerHTML = '<i class="fas fa-save"></i> 保存修改';
     if (cancelEditBtn) cancelEditBtn.hidden = false;
@@ -846,9 +1038,7 @@ function renderPersonalWorks() {
         const iconColor = site.iconColor || '#ffffff';
         const bgColor = site.color || '#4a6de5';
         const safeName = escapeHtml(site.name);
-        const iconHtml = site.image
-            ? `<img src="${escapeHtml(site.image)}" alt="">`
-            : `<i class="${escapeHtml(site.icon || 'fas fa-globe')}"></i>`;
+        const iconHtml = getSiteIconHtml(site);
         return `<a class="work-card" data-id="${escapeHtml(site.id)}" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(site.desc || site.name)}（右键可固定到常用栏）">
             <span class="work-icon" style="background:${escapeHtml(bgColor)};color:${escapeHtml(iconColor)}">${iconHtml}</span>
             <span class="work-info">
@@ -894,9 +1084,7 @@ function renderQuickSites() {
     quickSitesEl.innerHTML = pinned.map(site => {
         const iconColor = site.iconColor || '#ffffff';
         const bgColor = site.color || '#4a6de5';
-        const iconHtml = site.image
-            ? `<img src="${escapeHtml(site.image)}" alt="">`
-            : (site.icon ? `<i class="${escapeHtml(site.icon)}"></i>` : '<i class="fas fa-globe"></i>');
+        const iconHtml = getSiteIconHtml(site);
         return `<a class="quick-site" data-id="${escapeHtml(site.id)}" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(site.desc || site.name)}（右键可取消固定）">
             <span class="quick-icon" style="background:${escapeHtml(bgColor)};color:${escapeHtml(iconColor)}">${iconHtml}</span>
             <span class="quick-name">${escapeHtml(site.name)}</span>
@@ -929,7 +1117,7 @@ function renderWebsites() {
         const iconColor = site.iconColor || '#ffffff';
         const bgColor = site.color || '#4a6de5';
         const safeName = escapeHtml(site.name);
-        let iconHtml = site.image ? `<img src="${escapeHtml(site.image)}" alt="${safeName}">` : (site.icon ? `<i class="${escapeHtml(site.icon)}"></i>` : `<i class="fas fa-globe"></i>`);
+        const iconHtml = getSiteIconHtml(site);
         card.innerHTML = `<div class="website-icon" style="background-color:${escapeHtml(bgColor)};color:${escapeHtml(iconColor)}">${iconHtml}</div><div class="website-name">${safeName}</div><div class="website-desc">${escapeHtml(site.desc || '')}</div>`;
         websitesGrid.appendChild(card);
     });
@@ -946,8 +1134,12 @@ function resetAddForm() {
     editingSiteId = null;
     selectedIconColor = '#ffffff';
     selectedBgColor = '#4a6de5';
+    cancelFaviconProbe();
+    previewFavicon = { status: 'idle', url: '' };
+    iconMode = 'favicon';
     syncColorUI();
     renderIconGrid();
+    setIconMode('favicon', { silent: true });
     updateLivePreview();
     addSiteBtn.innerHTML = '<i class="fas fa-plus"></i> 添加网站';
     if (cancelEditBtn) cancelEditBtn.hidden = true;
@@ -1069,6 +1261,7 @@ function addOrEditCustomSite() {
             category,
             desc: finalDesc,
             icon: finalIcon,
+            iconMode: iconMode === 'favicon' ? 'favicon' : 'preset',
             image: customWebsites[idx].image || '',
             iconColor: selectedIconColor,
             color: selectedBgColor
@@ -1096,6 +1289,7 @@ function addOrEditCustomSite() {
         category,
         desc: finalDesc,
         icon: finalIcon,
+        iconMode: iconMode === 'favicon' ? 'favicon' : 'preset',
         iconColor: selectedIconColor,
         color: selectedBgColor,
         image: ''
@@ -1241,6 +1435,9 @@ function init() {
     });
     searchInput.addEventListener('focus', () => {
         searchBarEl.classList.add('focused');
+        /* 聚焦时 Hero 会收窄并展开目录：若页面此前已向下滚动，
+           立即回到顶部（不让滚动与收窄动画抢时间），避免搜索框被顶出画面上方 */
+        if (window.scrollY > 1) window.scrollTo(0, 0);
         if (searchInput.value.trim()) renderSuggestions(searchInput.value);
         else if (window.__setHomeDirectoryOpen) window.__setHomeDirectoryOpen(true);
         updateHeroCompact();

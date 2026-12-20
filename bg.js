@@ -2,33 +2,140 @@
    背景效果切换
    - 默认「浅色」：纯 CSS 流动光斑（浅色）
    - 「深色」：纯 CSS 流动光斑（深色玻璃主题）
-   - 其余 6 种：调用 webgl-bg.js（RMShaderBG）的 WebGL 着色器
-     极光 / 丝绸 / 烟雾 / 波纹 / 月夜 / 隐现
+   - 7 种 WebGL 背景：调用 webgl-bg.js（RMShaderBG）的着色器
+     极光 / 丝绸 / 烟雾 / 波纹 / 月夜 / 隐现 / 隐现·柔
+   - 「自定义图片」：本地图片作为封面背景，压缩后存 localStorage('navBgImage')
    - 选择结果保存在 localStorage('navBgScene')，主题随背景同步
-   - WebGL 背景支持预设 / 自定义色系（主色、辅色、高光色），
-     保存在 localStorage('navBgPalette')，切换场景时保留
+   - 每个动态背景有独立的配色（最多 3 个可调颜色，角色随场景不同），
+     并各自拥有专属的预设色系（不再共用通用色系）；
+     状态保存在 localStorage('navBgPalettes') = { 场景: { id, custom } }
    ============================================================ */
 (function initNavBackground() {
     'use strict';
 
     var STORAGE_KEY = 'navBgScene';
-    var PALETTE_KEY = 'navBgPalette';
-    var SCENES = ['none', 'dark', 'aurora', 'silk', 'fog', 'ripple', 'moon', 'latent'];
-    var WEBGL_SCENES = ['aurora', 'silk', 'fog', 'ripple', 'moon', 'latent'];
-
-    /* 预设色系：[主色, 辅色, 高光色]；default 使用各背景自带配色。
-       其余色系取色参考反向扫雷的「个性定制」三态色盘（黑白灰 / 蜘蛛侠 /
-       初号机 / 爱乐之城 / 象牙），其中「象牙」改名为「古典」。 */
-    var PALETTE_PRESETS = [
-        { id: 'default',   name: '默认',     colors: null, hint: '各动态背景自带配色' },
-        { id: 'bwg',       name: '黑白灰',   colors: ['#9ca3af', '#e5e7eb', '#1f2937'], hint: '单色明度 · 灰 / 白 / 黑' },
-        { id: 'spiderman', name: '蜘蛛侠',   colors: ['#22499c', '#e25858', '#464646'], hint: '深蓝战衣 / 蛛红 / 蛛纹黑' },
-        { id: 'eva01',     name: '初号机',   colors: ['#b6df95', '#d5c0ed', '#695bc2'], hint: '荧光绿线条 / 关节淡紫 / 装甲紫' },
-        { id: 'lalaland',  name: '爱乐之城', colors: ['#96acde', '#f8e7b5', '#815bc2'], hint: '蓝调夜色 / 黄裙 / 紫暮' },
-        { id: 'classic',   name: '古典',     colors: ['#e8e0d0', '#3a5a8a', '#a84a4a'], hint: '象牙白 / 藏青 / 酒红' }
-    ];
-    var DEFAULT_CUSTOM = ['#7c5cff', '#2aa8e0', '#ffcf70'];
+    var PALETTE_KEY = 'navBgPalettes';
+    var IMAGE_KEY = 'navBgImage';
+    var SCENES = ['none', 'dark', 'aurora', 'silk', 'fog', 'ripple', 'moon', 'latent', 'latentsoft', 'image'];
+    var WEBGL_SCENES = ['aurora', 'silk', 'fog', 'ripple', 'moon', 'latent', 'latentsoft'];
     var HEX_RE = /^#[0-9a-f]{6}$/i;
+
+    /* 每个动态背景各自拥有一组专属预设色系（原通用色系已废弃）：
+       fields   可调颜色项（label 显示在取色器旁，title 为完整含义）
+       defaults 该背景「默认」观感及自定义起始色
+       presets  该背景的预设列表，colors 顺序与 fields 一一对应；
+                「默认」不带 colors，表示使用背景自带配色 */
+    var SCENE_PALETTES = {
+        aurora: {
+            name: '极光',
+            fields: [
+                { label: '主', title: '光带主色' },
+                { label: '辅', title: '副光带色' },
+                { label: '芯', title: '光芯高光' }
+            ],
+            defaults: ['#24f298', '#6ad6d9', '#c9ffe7'],
+            presets: [
+                { id: 'default', name: '默认', hint: '极光绿 · 背景自带配色' },
+                { id: 'violet', name: '紫罗兰', hint: '紫雾 / 玫粉 / 浅紫芯', colors: ['#8f6bff', '#e060c4', '#f3dcff'] },
+                { id: 'glacier', name: '冰川', hint: '冰蓝 / 靛蓝 / 雪白芯', colors: ['#38c8ff', '#4d7dff', '#dff4ff'] },
+                { id: 'ember', name: '琥珀', hint: '金橙 / 珊瑚 / 暖白芯', colors: ['#ffb02e', '#ff5e7a', '#fff0c9'] },
+                { id: 'crimson', name: '绯霞', hint: '绯红 / 玫紫 / 粉白芯', colors: ['#ff4d6d', '#c04be0', '#ffe0ee'] },
+                { id: 'ink', name: '墨灰', hint: '深灰 / 银灰 / 雾白芯', colors: ['#b8b8b8', '#7a7a7a', '#f2f2f2'] }
+            ]
+        },
+        silk: {
+            name: '丝绸',
+            fields: [
+                { label: '主', title: '主绸带色' },
+                { label: '辅', title: '辅绸带色' },
+                { label: '亮', title: '亮绸带高光' }
+            ],
+            defaults: ['#e2a33b', '#e879a5', '#f6e7c1'],
+            presets: [
+                { id: 'default', name: '默认', hint: '琥珀金 / 玫粉 / 奶白 · 背景自带配色' },
+                { id: 'sea', name: '海盐', hint: '海蓝 / 青碧 / 暖白', colors: ['#1e63c8', '#2fc4b2', '#fff3d6'] },
+                { id: 'wisteria', name: '紫藤', hint: '藤紫 / 蜜橘 / 亮白', colors: ['#7b4fd6', '#f2a65a', '#fff0d8'] },
+                { id: 'crimson', name: '绯红', hint: '绯红 / 青绿 / 暖白', colors: ['#c9364e', '#2f9ea6', '#ffe8dc'] },
+                { id: 'jade', name: '翡冷翠', hint: '祖母绿 / 兰紫 / 淡紫白', colors: ['#129a6e', '#b05ad6', '#f4e8ff'] },
+                { id: 'graphite', name: '石墨', hint: '石墨蓝 / 琥珀黄 / 雾白', colors: ['#3d4a5e', '#e0a050', '#eef3f9'] }
+            ]
+        },
+        fog: {
+            name: '烟雾',
+            fields: [
+                { label: '雾', title: '雾色' },
+                { label: '底', title: '深底色' }
+            ],
+            defaults: ['#626eb8', '#111a4d'],
+            presets: [
+                { id: 'default', name: '默认', hint: '靛紫雾 / 深蓝底 · 背景自带配色' },
+                { id: 'ocean', name: '深海', hint: '青蓝雾 / 墨海底', colors: ['#2f9ab8', '#071a33'] },
+                { id: 'dusk', name: '暮霞', hint: '玫红雾 / 暗酒红底', colors: ['#e0667a', '#3a1024'] },
+                { id: 'pine', name: '松林', hint: '松绿雾 / 深林底', colors: ['#5fc48f', '#0d2b1f'] },
+                { id: 'violet', name: '紫夜', hint: '藤紫雾 / 暗紫底', colors: ['#a97be0', '#1e0f3a'] },
+                { id: 'amber', name: '黄沙', hint: '琥珀雾 / 暗褐底', colors: ['#d9a441', '#2b1c08'] }
+            ]
+        },
+        ripple: {
+            name: '波纹',
+            fields: [
+                { label: '水', title: '水色' },
+                { label: '底', title: '深水底色' },
+                { label: '光', title: '焦散高光' }
+            ],
+            defaults: ['#2a92a0', '#1d7b8f', '#f0fcff'],
+            presets: [
+                { id: 'default', name: '默认', hint: '碧波 / 深青 / 水光 · 背景自带配色' },
+                { id: 'abyss', name: '深海', hint: '雾蓝 / 深海蓝 / 冷白', colors: ['#2f6f9e', '#123a5e', '#d7e6f2'] },
+                { id: 'coral', name: '珊瑚', hint: '豆沙红 / 暗梅 / 暖白', colors: ['#c97874', '#6e3f4a', '#f6e3da'] },
+                { id: 'amethyst', name: '紫晶', hint: '灰紫 / 暗紫 / 淡紫白', colors: ['#7d6aad', '#3a335e', '#ebe4f5'] },
+                { id: 'emerald', name: '翡翠', hint: '青瓷绿 / 墨绿 / 薄荷白', colors: ['#3f9a84', '#1f554c', '#dcf0e6'] },
+                { id: 'amber', name: '琥珀', hint: '焦糖 / 深棕 / 米白', colors: ['#c99a5a', '#6a4a2a', '#f5ead6'] }
+            ]
+        },
+        moon: {
+            name: '月夜',
+            fields: [
+                { label: '月', title: '月色光晕' },
+                { label: '夜', title: '夜空底色' },
+                { label: '辉', title: '月面与星辉' }
+            ],
+            defaults: ['#4070e6', '#070d1c', '#d4e0ff'],
+            presets: [
+                { id: 'default', name: '默认', hint: '月蓝 / 深蓝夜 / 星辉白 · 背景自带配色' },
+                { id: 'blood', name: '血月', hint: '血红月 / 暗红夜 / 暖白辉', colors: ['#d94646', '#12060a', '#ffd2c2'] },
+                { id: 'gold', name: '金月', hint: '金月 / 靛黑夜 / 暖金辉', colors: ['#e0a63a', '#0e0a18', '#ffe7b0'] },
+                { id: 'silver', name: '银月', hint: '银月 / 墨黑夜 / 冷白辉', colors: ['#c9d2e0', '#0c0f14', '#f2f5fa'] },
+                { id: 'teal', name: '青月', hint: '青月 / 墨青夜 / 青色辉', colors: ['#2fd0b0', '#061418', '#d6fff2'] },
+                { id: 'purple', name: '紫月', hint: '紫月 / 暗紫夜 / 淡紫辉', colors: ['#a06ae8', '#0d0820', '#f0dcff'] }
+            ]
+        },
+        latent: {
+            name: '隐现',
+            fields: [
+                { label: '主', title: '主网格色' },
+                { label: '底', title: '底色' },
+                { label: '亮', title: '亮色' }
+            ],
+            defaults: ['#6d5dfc', '#2846d8', '#f59e0b'],
+            presets: [
+                { id: 'default', name: '默认', hint: '紫蓝 / 宝蓝 / 琥珀 · 背景自带配色' },
+                { id: 'neon', name: '霓虹', hint: '荧光粉 / 电光紫 / 霓虹青', colors: ['#ff4fa3', '#5a2bd8', '#22e6ff'] },
+                { id: 'lava', name: '熔岩', hint: '熔岩橙 / 暗红 / 亮黄', colors: ['#ff7a2f', '#8a1f1f', '#ffe066'] },
+                { id: 'aurora', name: '极光', hint: '极光绿 / 深青 / 黄绿', colors: ['#2ee6a6', '#0e6b8a', '#c6ff8a'] },
+                { id: 'ice', name: '冰晶', hint: '冰蓝 / 深蓝 / 雪白', colors: ['#6ec8ff', '#1a3f8a', '#eaf6ff'] },
+                { id: 'gold', name: '墨金', hint: '暗金 / 墨黑 / 亮金', colors: ['#c9a24a', '#1c1a18', '#ffe9b0'] }
+            ]
+        }
+    };
+
+    /* 隐现·柔：与隐现共用配色与预设，仅去掉马赛克像素光带，改为柔和光带 */
+    SCENE_PALETTES.latentsoft = {
+        name: '隐现·柔',
+        fields: SCENE_PALETTES.latent.fields,
+        defaults: SCENE_PALETTES.latent.defaults.slice(),
+        presets: SCENE_PALETTES.latent.presets
+    };
 
     function ready(fn) {
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
@@ -46,14 +153,21 @@
         var paletteBox = document.getElementById('bgPalette');
         var palettePresetsEl = document.getElementById('bgPalettePresets');
         var paletteCustomEl = document.getElementById('bgPaletteCustom');
-        var paletteInputs = [
-            document.getElementById('paletteColor0'),
-            document.getElementById('paletteColor1'),
-            document.getElementById('paletteColor2')
-        ];
+        var paletteNoteEl = paletteBox ? paletteBox.querySelector('.bg-palette-note') : null;
+        var customInputsEl = document.getElementById('bgCustomInputs');
+        var paletteInputs = [];
+        var paletteInputsScene = null;
+
+        var imageLayer = document.getElementById('bgImage');
+        var imagePanel = document.getElementById('bgImagePanel');
+        var imagePreview = document.getElementById('bgImagePreview');
+        var imagePick = document.getElementById('bgImagePick');
+        var imageClear = document.getElementById('bgImageClear');
+        var imageInput = document.getElementById('bgImageInput');
 
         var current = 'none';
-        var paletteState = loadPalette();
+        var paletteStates = loadPalettes();
+        var imageData = readStoredImage();
 
         function isWebGLScene(name) {
             return WEBGL_SCENES.indexOf(name) >= 0;
@@ -63,60 +177,82 @@
             return HEX_RE.test(String(value || ''));
         }
 
-        function normalizeCustomColors(list, fallback) {
-            var base = fallback && fallback.length === 3 ? fallback : DEFAULT_CUSTOM;
-            var out = [];
-            for (var i = 0; i < 3; i++) {
-                var v = list && isHex(list[i]) ? String(list[i]).toLowerCase() : base[i];
-                out.push(isHex(v) ? v.toLowerCase() : DEFAULT_CUSTOM[i]);
-            }
-            return out;
+        function sceneConfig(kind) {
+            return Object.prototype.hasOwnProperty.call(SCENE_PALETTES, kind) ? SCENE_PALETTES[kind] : null;
         }
 
-        function loadPalette() {
-            var fallback = { id: 'default', custom: DEFAULT_CUSTOM.slice() };
-            try {
-                var raw = JSON.parse(localStorage.getItem(PALETTE_KEY));
-                if (!raw || typeof raw !== 'object') return fallback;
-                var id = 'default';
-                if (raw.id === 'custom') id = 'custom';
-                else if (PALETTE_PRESETS.some(function (p) { return p.id === raw.id; })) id = raw.id;
-                var state = { id: id, custom: normalizeCustomColors(raw.custom, null) };
-                var preset = findPreset(id);
-                if (preset && preset.colors) state.custom = preset.colors.slice();
-                return state;
-            } catch (e) {
-                return fallback;
-            }
-        }
-
-        function savePalette() {
-            try { localStorage.setItem(PALETTE_KEY, JSON.stringify(paletteState)); } catch (e) { /* ignore */ }
-        }
-
-        function findPreset(id) {
-            for (var i = 0; i < PALETTE_PRESETS.length; i++) {
-                if (PALETTE_PRESETS[i].id === id) return PALETTE_PRESETS[i];
+        function findPreset(cfg, id) {
+            if (!cfg || !id) return null;
+            for (var i = 0; i < cfg.presets.length; i++) {
+                if (cfg.presets[i].id === id) return cfg.presets[i];
             }
             return null;
         }
 
-        /* 传给 RMShaderBG 的三态主题色；null 表示使用背景自带配色 */
-        function activePaletteTheme() {
-            if (paletteState.id === 'custom') return paletteState.custom.slice();
-            var preset = findPreset(paletteState.id);
+        function normalizeSceneColors(kind, list) {
+            var cfg = sceneConfig(kind);
+            if (!cfg) return [];
+            var out = [];
+            for (var i = 0; i < cfg.fields.length; i++) {
+                var v = list && isHex(list[i]) ? String(list[i]).toLowerCase() : '';
+                if (!isHex(v)) v = isHex(cfg.defaults[i]) ? cfg.defaults[i] : '#808080';
+                out.push(v.toLowerCase());
+            }
+            return out;
+        }
+
+        function loadPalettes() {
+            var out = {};
+            WEBGL_SCENES.forEach(function (kind) {
+                out[kind] = { id: 'default', custom: SCENE_PALETTES[kind].defaults.slice() };
+            });
+            try {
+                var raw = JSON.parse(localStorage.getItem(PALETTE_KEY));
+                if (raw && typeof raw === 'object') {
+                    WEBGL_SCENES.forEach(function (kind) {
+                        var saved = raw[kind];
+                        if (!saved || typeof saved !== 'object') return;
+                        var cfg = SCENE_PALETTES[kind];
+                        var id = 'default';
+                        /* 仅接受当前背景的预设 / 自定义；旧通用色系等无效记录回落到默认 */
+                        if (saved.id === 'custom') id = 'custom';
+                        else if (findPreset(cfg, saved.id)) id = saved.id;
+                        out[kind] = { id: id, custom: normalizeSceneColors(kind, saved.custom) };
+                    });
+                }
+            } catch (e) { /* ignore */ }
+            return out;
+        }
+
+        function savePalettes() {
+            try { localStorage.setItem(PALETTE_KEY, JSON.stringify(paletteStates)); } catch (e) { /* ignore */ }
+        }
+
+        /* 传给 RMShaderBG 的场景配色数组；null 表示使用背景自带配色。
+           可显式指定场景（切换场景时 current 尚未更新，需要按新场景取色） */
+        function activePaletteTheme(kind) {
+            if (kind == null) kind = current;
+            if (!isWebGLScene(kind)) return null;
+            var cfg = sceneConfig(kind), st = paletteStates[kind];
+            if (!cfg || !st) return null;
+            if (st.id === 'default') return null;
+            if (st.id === 'custom') return normalizeSceneColors(kind, st.custom);
+            var preset = findPreset(cfg, st.id);
             return preset && preset.colors ? preset.colors.slice() : null;
         }
 
-        /* 面板中当前应展示的颜色（用于同步三个取色器） */
-        function displayedColors() {
-            if (paletteState.id === 'custom') return paletteState.custom;
-            var preset = findPreset(paletteState.id);
-            return preset && preset.colors ? preset.colors : paletteState.custom;
+        /* 面板中当前应展示的颜色（用于同步取色器） */
+        function displayedColors(kind) {
+            var cfg = sceneConfig(kind), st = paletteStates[kind];
+            if (!cfg || !st) return [];
+            if (st.id === 'custom') return normalizeSceneColors(kind, st.custom);
+            var preset = findPreset(cfg, st.id) || findPreset(cfg, 'default');
+            if (preset && preset.colors) return preset.colors.slice();
+            return cfg.defaults.slice();
         }
 
-        /* ---------- 色系联动页面元素配色 ----------
-           选中预设 / 自定义色系时，用 [主色, 辅色, 高光色] 推导页面强调色变量
+        /* ---------- 配色联动页面元素配色 ----------
+           选中预设 / 自定义色系时，用当前场景的 [主, 辅, 高光] 推导页面强调色变量
            并写回 body（覆盖当前场景自带配色）；「默认」或非动态背景时移除覆盖。 */
         var ELEMENT_VARS = [
             '--primary-color', '--primary-light', '--primary-gradient', '--ring',
@@ -136,6 +272,16 @@
                 parseInt(h.slice(2, 4), 16) || 0,
                 parseInt(h.slice(4, 6), 16) || 0
             ];
+        }
+
+        function mixHex(a, b, t) {
+            var ra = hexToRgb(a), rb = hexToRgb(b);
+            var out = '#';
+            for (var i = 0; i < 3; i++) {
+                var n = clampNum(Math.round(ra[i] + (rb[i] - ra[i]) * t), 0, 255);
+                out += (n < 16 ? '0' : '') + n.toString(16);
+            }
+            return out;
         }
 
         function rgbToHsl(r, g, b) {
@@ -195,27 +341,34 @@
             return 'rgba(' + rgb[0] + ', ' + rgb[1] + ', ' + rgb[2] + ', ' + alpha + ')';
         }
 
+        /* 仅调整明度 / 饱和度（保持色相），用于从主色派生出轻微渐变 */
+        function shiftLight(hex, dL, dS) {
+            var hsl = hexToHsl(hex);
+            return hslToHex(hsl[0], clampNum(hsl[1] + (dS || 0), 0, 100), clampNum(hsl[2] + (dL || 0), 0, 100));
+        }
+
         function buildElementVars(colors) {
-            /* 渐变底（logo / 搜索按钮 / 激活标签 / 激活引擎项）：三色作渐变停靠点，
-               明度收到中低区间，保证白色图标与文字清晰 */
-            var g0 = tuneColor(colors[0], 42, 56, 90, 50, 34);
-            var g1 = tuneColor(colors[1], 42, 56, 90, 50, 34);
-            var g2 = tuneColor(colors[2], 42, 56, 90, 50, 34);
+            /* 页面元素统一只由主色（colors[0]）派生，不再混入辅色 / 高光色，
+               避免同一界面出现多种色相显得花哨 */
+            var main = colors[0];
+            /* 渐变底（logo / 搜索按钮 / 激活标签 / 激活引擎项）：主色明度轻微变化 */
+            var g0 = tuneColor(main, 44, 56, 58, 52, 36);
+            var gTop = shiftLight(g0, 5, -2);
+            var gEnd = shiftLight(g0, -6, 0);
             /* 强调文字 / 图标（深色玻璃上可读）：主色提亮 */
-            var primary = tuneColor(colors[0], 72, 88, 90);
-            var primaryLight = tuneColor(colors[0], 84, 94, 88);
-            var soft = tuneColor(colors[0], 64, 78, 90);
-            /* 标题渐变：三色分别提亮为浅色调 */
-            var titleA = tuneColor(colors[0], 80, 90, 78);
-            var titleB = tuneColor(colors[1], 82, 92, 74);
-            var titleC = tuneColor(colors[2], 78, 90, 76);
+            var primary = tuneColor(main, 72, 88, 70);
+            var primaryLight = tuneColor(main, 84, 94, 68);
+            var soft = tuneColor(main, 64, 78, 70);
+            /* 标题渐变：主色提亮后的轻微明度渐变 */
+            var titleB = tuneColor(main, 82, 92, 58);
+            var titleA = shiftLight(titleB, -4, 2);
+            var titleC = shiftLight(titleB, 4, -8);
             return {
                 '--primary-color': primary,
                 '--primary-light': primaryLight,
-                /* 主色占前半段（0%~40% 纯主色，再过渡到辅色），辅色居中段、高光只作收尾点缀 */
-                '--primary-gradient': 'linear-gradient(135deg, ' + g0 + ' 0%, ' + g0 + ' 40%, ' + g1 + ' 82%, ' + g2 + ' 100%)',
+                '--primary-gradient': 'linear-gradient(135deg, ' + gTop + ' 0%, ' + g0 + ' 52%, ' + gEnd + ' 100%)',
                 '--ring': rgbaCss(primary, 0.32),
-                '--title-gradient': 'linear-gradient(135deg, ' + titleA + ' 0%, ' + titleA + ' 46%, ' + titleB + ' 82%, ' + titleC + ' 100%)',
+                '--title-gradient': 'linear-gradient(135deg, ' + titleA + ' 0%, ' + titleB + ' 52%, ' + titleC + ' 100%)',
                 '--accent-shadow': rgbaCss(g0, 0.32),
                 '--accent-shadow-strong': rgbaCss(g0, 0.48),
                 '--accent-soft': rgbaCss(soft, 0.15),
@@ -233,7 +386,7 @@
             clearElementTheme();
             if (!isWebGLScene(current)) return;
             var colors = activePaletteTheme();
-            if (!colors) return;
+            if (!colors || !colors.length) return;
             var vars = buildElementVars(colors);
             ELEMENT_VARS.forEach(function (name) {
                 if (vars[name]) body.style.setProperty(name, vars[name]);
@@ -254,11 +407,16 @@
             syncPaletteUI();
         }
 
-        /* ---------- 自定义色系 UI ---------- */
-        function buildPaletteUI() {
+        /* ---------- 预设色系与自定义取色 ---------- */
+        var paletteChipsScene = null;
+
+        function buildPresetChips(kind) {
+            paletteChipsScene = kind;
             if (!palettePresetsEl) return;
             palettePresetsEl.innerHTML = '';
-            PALETTE_PRESETS.forEach(function (preset) {
+            var cfg = sceneConfig(kind);
+            if (!cfg) return;
+            cfg.presets.forEach(function (preset) {
                 var btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'bg-palette-chip';
@@ -266,63 +424,242 @@
                 btn.title = preset.hint || preset.name;
                 btn.setAttribute('role', 'menuitemradio');
                 btn.setAttribute('aria-checked', 'false');
-                var dots = preset.colors
-                    ? '<span class="bg-chip-dots">' + preset.colors.map(function (c) {
-                        return '<i style="background:' + c + '"></i>';
-                    }).join('') + '</span>'
-                    : '<span class="bg-chip-dots auto" aria-hidden="true"></span>';
-                btn.innerHTML = dots + '<span class="bg-chip-name">' + preset.name + '</span><i class="fas fa-check bg-chip-check"></i>';
+                btn.innerHTML = '<span class="bg-chip-dots' + (preset.colors ? '' : ' auto') + '" aria-hidden="true"></span>'
+                    + '<span class="bg-chip-name">' + preset.name + '</span>'
+                    + '<i class="fas fa-check bg-chip-check"></i>';
                 btn.addEventListener('click', function () {
-                    paletteState.id = preset.id;
+                    if (!isWebGLScene(current)) return;
+                    var ck = current, ccfg = sceneConfig(ck), cst = paletteStates[ck];
+                    if (!ccfg || !cst) return;
+                    var chosen = findPreset(ccfg, preset.id);
+                    if (!chosen) return;
+                    cst.id = chosen.id;
                     /* 选中预设时让自定义取色器以该色系为起点，继续微调更顺手 */
-                    if (preset.colors) paletteState.custom = preset.colors.slice();
-                    savePalette();
+                    cst.custom = chosen.colors ? chosen.colors.slice() : ccfg.defaults.slice();
+                    savePalettes();
                     applyPalette();
                     syncPaletteUI();
                 });
                 palettePresetsEl.appendChild(btn);
             });
+        }
 
-            paletteInputs.forEach(function (input, index) {
-                if (!input) return;
+        function buildCustomInputs(kind) {
+            paletteInputs = [];
+            paletteInputsScene = kind;
+            if (!customInputsEl) return;
+            var cfg = sceneConfig(kind);
+            customInputsEl.innerHTML = '';
+            if (!cfg) return;
+            cfg.fields.forEach(function (field, index) {
+                var label = document.createElement('label');
+                label.className = 'bg-color-field';
+                label.title = field.title;
+                var labelText = document.createElement('span');
+                labelText.textContent = field.label;
+                var input = document.createElement('input');
+                input.type = 'color';
+                input.id = 'paletteColor' + index;
+                input.setAttribute('aria-label', field.title);
                 input.addEventListener('input', function () {
                     var value = String(input.value || '').toLowerCase();
                     if (!isHex(value)) return;
-                    paletteState.custom[index] = value;
-                    paletteState.id = 'custom';
-                    savePalette();
+                    var st = paletteStates[kind];
+                    if (!st) return;
+                    var custom = normalizeSceneColors(kind, st.custom);
+                    custom[index] = value;
+                    st.custom = custom;
+                    st.id = 'custom';
+                    savePalettes();
                     applyPalette();
                     syncPaletteUI(input);
                 });
+                label.appendChild(labelText);
+                label.appendChild(input);
+                customInputsEl.appendChild(label);
+                paletteInputs.push(input);
             });
+        }
 
-            if (paletteCustomEl && !paletteCustomEl.dataset.bound) {
-                paletteCustomEl.dataset.bound = '1';
-                paletteCustomEl.addEventListener('click', function (e) {
-                    if (e.target.closest('input')) return;
-                    if (paletteState.id === 'custom') return;
-                    paletteState.custom = displayedColors().slice();
-                    paletteState.id = 'custom';
-                    savePalette();
-                    applyPalette();
-                    syncPaletteUI();
-                });
+        if (paletteCustomEl) {
+            paletteCustomEl.title = '自定义当前背景的配色';
+            paletteCustomEl.addEventListener('click', function (e) {
+                if (e.target.closest('input')) return;
+                if (!isWebGLScene(current)) return;
+                var st = paletteStates[current];
+                if (!st || st.id === 'custom') return;
+                st.custom = displayedColors(current).slice();
+                st.id = 'custom';
+                savePalettes();
+                applyPalette();
+                syncPaletteUI();
+            });
+        }
+
+        /* ---------- 自定义图片背景 ---------- */
+        function readStoredImage() {
+            try {
+                var data = localStorage.getItem(IMAGE_KEY);
+                if (data && /^data:image\//.test(data)) return data;
+            } catch (e) { /* ignore */ }
+            return null;
+        }
+
+        function toastMsg(msg, type) {
+            if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
+        }
+
+        function syncImageUI() {
+            if (imageLayer) {
+                if (imageData) imageLayer.style.backgroundImage = 'url("' + imageData + '")';
+                else imageLayer.style.removeProperty('background-image');
             }
-            syncPaletteUI();
+            if (imagePreview) {
+                if (imageData) {
+                    imagePreview.style.backgroundImage = 'url("' + imageData + '")';
+                    imagePreview.classList.add('has-image');
+                } else {
+                    imagePreview.style.removeProperty('background-image');
+                    imagePreview.classList.remove('has-image');
+                }
+            }
+            if (imageClear) imageClear.disabled = !imageData;
+        }
+
+        function saveImageData(data) {
+            try {
+                if (data) localStorage.setItem(IMAGE_KEY, data);
+                else localStorage.removeItem(IMAGE_KEY);
+            } catch (e) {
+                toastMsg('图片体积过大，无法保存到浏览器', 'error');
+                return false;
+            }
+            imageData = data || null;
+            syncImageUI();
+            return true;
+        }
+
+        /* 压缩为最长边 1920 的 JPEG，控制在 localStorage 容量内 */
+        function encodeImageFile(img) {
+            var w = img.naturalWidth || img.width;
+            var h = img.naturalHeight || img.height;
+            if (!w || !h) throw new Error('empty image');
+            var scale = Math.min(1, 1920 / Math.max(w, h));
+            var quality = 0.86;
+            var canvas = document.createElement('canvas');
+            var ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error('no canvas context');
+            var data = '';
+            for (var i = 0; i < 6; i++) {
+                var cw = Math.max(1, Math.round(w * scale));
+                var ch = Math.max(1, Math.round(h * scale));
+                if (canvas.width !== cw) canvas.width = cw;
+                if (canvas.height !== ch) canvas.height = ch;
+                ctx.fillStyle = '#0b1020';
+                ctx.fillRect(0, 0, cw, ch);
+                ctx.drawImage(img, 0, 0, cw, ch);
+                data = canvas.toDataURL('image/jpeg', quality);
+                if (data.length <= 2600000) break;
+                scale *= 0.8;
+                quality = Math.max(0.6, quality - 0.05);
+            }
+            return data;
+        }
+
+        function handleImageFile(file) {
+            if (!file) return;
+            if (!/^image\//.test(file.type || '')) {
+                toastMsg('请选择图片文件', 'error');
+                return;
+            }
+            if (file.size > 30 * 1024 * 1024) {
+                toastMsg('图片不能超过 30MB', 'error');
+                return;
+            }
+            var reader = new FileReader();
+            reader.onerror = function () { toastMsg('读取图片失败', 'error'); };
+            reader.onload = function () {
+                var img = new Image();
+                img.onerror = function () { toastMsg('无法识别该图片', 'error'); };
+                img.onload = function () {
+                    var data;
+                    try { data = encodeImageFile(img); } catch (e) {
+                        toastMsg('处理图片失败', 'error');
+                        return;
+                    }
+                    if (saveImageData(data)) toastMsg('背景图片已更新', 'success');
+                };
+                img.src = String(reader.result || '');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function pickImage() {
+            if (imageInput) imageInput.click();
+        }
+
+        if (imagePick) imagePick.addEventListener('click', pickImage);
+        if (imagePreview) {
+            imagePreview.addEventListener('click', pickImage);
+            imagePreview.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    pickImage();
+                }
+            });
+        }
+        if (imageInput) {
+            imageInput.addEventListener('change', function () {
+                var file = imageInput.files && imageInput.files[0];
+                if (file) handleImageFile(file);
+                imageInput.value = '';
+            });
+        }
+        if (imageClear) {
+            imageClear.addEventListener('click', function () {
+                if (!imageData) return;
+                if (saveImageData(null)) toastMsg('已清除背景图片', 'info');
+            });
         }
 
         function syncPaletteUI(skipInput) {
+            var imageActive = current === 'image';
+            if (imagePanel) imagePanel.classList.toggle('show', imageActive);
+            if (imageLayer) imageLayer.classList.toggle('show', imageActive);
+            panel.classList.toggle('has-image', imageActive);
+            syncImageUI();
             if (!paletteBox) return;
-            paletteBox.classList.toggle('show', isWebGLScene(current));
-            panel.classList.toggle('has-palette', isWebGLScene(current));
-            var colors = displayedColors();
+            var webgl = isWebGLScene(current);
+            paletteBox.classList.toggle('show', webgl);
+            panel.classList.toggle('has-palette', webgl);
+            if (!webgl) return;
+            var cfg = sceneConfig(current), st = paletteStates[current];
+            if (!cfg || !st) return;
+            if (paletteInputsScene !== current) buildCustomInputs(current);
+            if (paletteChipsScene !== current) buildPresetChips(current);
+            if (paletteNoteEl) paletteNoteEl.textContent = cfg.name + ' · ' + cfg.fields.length + ' 色可调';
             if (palettePresetsEl) {
                 Array.prototype.forEach.call(palettePresetsEl.children, function (btn) {
-                    var active = btn.dataset.palette === paletteState.id;
+                    var id = btn.dataset.palette;
+                    var active = st.id === id;
                     btn.classList.toggle('active', active);
                     btn.setAttribute('aria-checked', active ? 'true' : 'false');
+                    var dots = btn.querySelector('.bg-chip-dots');
+                    if (!dots) return;
+                    var preset = findPreset(cfg, id);
+                    var colors = preset && preset.colors;
+                    if (!colors) {
+                        dots.className = 'bg-chip-dots auto';
+                        dots.innerHTML = '';
+                    } else {
+                        dots.className = 'bg-chip-dots';
+                        dots.innerHTML = colors.map(function (c) {
+                            return '<i style="background:' + c + '"></i>';
+                        }).join('');
+                    }
                 });
             }
+            var colors = displayedColors(current);
             paletteInputs.forEach(function (input, index) {
                 if (!input || input === skipInput) return;
                 if (colors[index] && input.value.toLowerCase() !== colors[index]) {
@@ -330,7 +667,7 @@
                 }
             });
             if (paletteCustomEl) {
-                paletteCustomEl.classList.toggle('active', paletteState.id === 'custom');
+                paletteCustomEl.classList.toggle('active', st.id === 'custom');
             }
         }
 
@@ -345,12 +682,13 @@
                 try { window.RMShaderBG.stop(); } catch (e) { /* ignore */ }
             }
             canvas.style.display = 'none';
+            if (imageLayer) imageLayer.classList.remove('show');
             body.classList.remove('has-scene');
             body.removeAttribute('data-scene');
         }
 
         function syncTheme(name) {
-            var dark = name === 'dark' || isWebGLScene(name);
+            var dark = name === 'dark' || name === 'image' || isWebGLScene(name);
             body.classList.toggle('dark-mode', dark);
             try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) { /* ignore */ }
         }
@@ -374,6 +712,14 @@
                 return;
             }
 
+            if (name === 'image') {
+                stopScene();
+                if (imageLayer) imageLayer.classList.add('show');
+                body.setAttribute('data-scene', 'image');
+                finishApply(name, persist);
+                return;
+            }
+
             if (!supportsWebGL()) {
                 var fallback = current === 'dark' ? 'dark' : 'none';
                 stopScene();
@@ -386,7 +732,7 @@
 
             canvas.style.display = 'block';
             var ok = false;
-            try { ok = window.RMShaderBG.start(canvas, name, activePaletteTheme()); } catch (e) { ok = false; }
+            try { ok = window.RMShaderBG.start(canvas, name, activePaletteTheme(name)); } catch (e) { ok = false; }
 
             if (!ok) {
                 var fallbackFail = current === 'dark' ? 'dark' : 'none';
@@ -402,9 +748,6 @@
             body.setAttribute('data-scene', name);
             finishApply(name, persist);
         }
-
-        /* 预设 UI 必须在首次 applyScene 之前就绪 */
-        buildPaletteUI();
 
         /* ---------- 面板开合 ---------- */
         /* 按钮固定在视口右上角，面板右缘用 CSS（--action-size / --action-gap）
@@ -429,8 +772,10 @@
 
         options.forEach(function (btn) {
             btn.addEventListener('click', function () {
-                applyScene(btn.getAttribute('data-scene'), true);
-                setPanelOpen(false);
+                var scene = btn.getAttribute('data-scene');
+                applyScene(scene, true);
+                /* 首次选择自定义图片时保持面板打开，方便直接选择图片 */
+                setPanelOpen(scene === 'image' && !imageData);
             });
         });
 
