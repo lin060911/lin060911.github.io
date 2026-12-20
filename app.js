@@ -1085,11 +1085,310 @@ function renderQuickSites() {
         const iconColor = site.iconColor || '#ffffff';
         const bgColor = site.color || '#4a6de5';
         const iconHtml = getSiteIconHtml(site);
-        return `<a class="quick-site" data-id="${escapeHtml(site.id)}" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(site.desc || site.name)}（右键可取消固定）">
+        return `<a class="quick-site" data-id="${escapeHtml(site.id)}" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer" draggable="false" title="${escapeHtml(site.desc || site.name)}（右键取消固定 · 拖动调整顺序）">
             <span class="quick-icon" style="background:${escapeHtml(bgColor)};color:${escapeHtml(iconColor)}">${iconHtml}</span>
             <span class="quick-name">${escapeHtml(site.name)}</span>
         </a>`;
     }).join('');
+}
+
+/* 按当前 DOM 顺序回写常用栏排序（只在顺序确实变化时保存） */
+function commitQuickOrder() {
+    if (!quickSitesEl) return;
+    const ids = Array.from(quickSitesEl.querySelectorAll('.quick-site')).map(el => el.dataset.id);
+    if (!ids.length) return;
+    const byId = new Map(pinnedSites.map(site => [site.id, site]));
+    const next = [];
+    ids.forEach(id => {
+        if (byId.has(id)) {
+            next.push(byId.get(id));
+            byId.delete(id);
+        }
+    });
+    byId.forEach(site => next.push(site));
+    const before = pinnedSites.map(s => s.id).join('|');
+    const after = next.map(s => s.id).join('|');
+    if (before === after) return;
+    pinnedSites = next;
+    savePinned();
+}
+
+/* 常用栏拖动排序（参考 Edge 新建标签页的快速链接）：
+   拖起后胶囊跟随指针浮起，原位留下虚位占位；相邻胶囊用 FLIP 平滑让位；松手后胶囊滑入落点 */
+function initQuickReorder() {
+    if (!quickSitesEl) return;
+    const DRAG_THRESHOLD = 4;
+    const TOUCH_HOLD_MS = 320;
+    const FLIP_MS = 230;
+    const SETTLE_MS = 180;
+    let drag = null;
+    let settling = null;
+    let suppressClick = false;
+    let suppressTimer = 0;
+    const flipAnimations = new WeakMap();
+
+    const reducedMotion = () => {
+        try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+    };
+
+    function stopTimer(d) {
+        if (d && d.timer) {
+            clearTimeout(d.timer);
+            d.timer = null;
+        }
+    }
+
+    function suppressNextClick() {
+        suppressClick = true;
+        clearTimeout(suppressTimer);
+        suppressTimer = setTimeout(() => { suppressClick = false; }, 120);
+    }
+
+    function createPlaceholder(rect) {
+        const ph = document.createElement('span');
+        ph.className = 'quick-placeholder';
+        ph.setAttribute('aria-hidden', 'true');
+        ph.style.width = rect.width + 'px';
+        ph.style.height = rect.height + 'px';
+        return ph;
+    }
+
+    /* 指针是否应排在该胶囊之前（按略过中线与行序判断，支持换行布局） */
+    function pointerBeforeItem(el, px, py) {
+        const left = el.offsetLeft;
+        const top = el.offsetTop;
+        const w = el.offsetWidth;
+        const h = el.offsetHeight;
+        if (py < top) return true;
+        if (py > top + h) return false;
+        return px < left + w / 2;
+    }
+
+    function flip(el, dx, dy) {
+        if (reducedMotion() || !el.animate) return;
+        const old = flipAnimations.get(el);
+        if (old) { try { old.cancel(); } catch (e) { /* ignore */ } }
+        const anim = el.animate(
+            [{ transform: 'translate(' + dx + 'px, ' + dy + 'px)' }, { transform: 'translate(0, 0)' }],
+            { duration: FLIP_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+        );
+        flipAnimations.set(el, anim);
+        const clear = () => { if (flipAnimations.get(el) === anim) flipAnimations.delete(el); };
+        anim.addEventListener('finish', clear);
+        anim.addEventListener('cancel', clear);
+    }
+
+    function movePlaceholderTo(anchor) {
+        const ph = drag.placeholder;
+        if (anchor) {
+            if (ph.nextElementSibling === anchor) return;
+        } else if (quickSitesEl.lastElementChild === ph) {
+            return;
+        }
+        const items = Array.from(quickSitesEl.querySelectorAll('.quick-site'));
+        const before = items.map(el => ({ el: el, x: el.offsetLeft, y: el.offsetTop }));
+        if (anchor) quickSitesEl.insertBefore(ph, anchor);
+        else quickSitesEl.appendChild(ph);
+        before.forEach(item => {
+            const dx = item.x - item.el.offsetLeft;
+            const dy = item.y - item.el.offsetTop;
+            if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) flip(item.el, dx, dy);
+        });
+    }
+
+    function updatePlaceholder(px, py) {
+        if (!drag || !drag.active) return;
+        const crect = quickSitesEl.getBoundingClientRect();
+        const lx = px - crect.left - quickSitesEl.clientLeft;
+        const ly = py - crect.top - quickSitesEl.clientTop;
+        let anchor = null;
+        const items = quickSitesEl.querySelectorAll('.quick-site');
+        for (let i = 0; i < items.length; i++) {
+            if (pointerBeforeItem(items[i], lx, ly)) { anchor = items[i]; break; }
+        }
+        movePlaceholderTo(anchor);
+    }
+
+    function activate(e) {
+        if (!drag || drag.active) return;
+        stopTimer(drag);
+        const d = drag;
+        const el = d.el;
+        const rect = el.getBoundingClientRect();
+        const px = e && e.clientX != null ? e.clientX : d.lastX;
+        const py = e && e.clientY != null ? e.clientY : d.lastY;
+        d.active = true;
+        d.grabX = px - rect.left;
+        d.grabY = py - rect.top;
+        d.startRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+        d.placeholder = createPlaceholder(rect);
+        el.parentNode.insertBefore(d.placeholder, el);
+        /* 脱离容器挂到 body，避免祖先 transform 影响 fixed 定位，也便于让占位符参与换行布局 */
+        el.classList.add('dragging');
+        el.style.position = 'fixed';
+        el.style.left = rect.left + 'px';
+        el.style.top = rect.top + 'px';
+        el.style.width = rect.width + 'px';
+        el.style.height = rect.height + 'px';
+        el.style.margin = '0';
+        el.style.transform = 'translate(0px, 0px) scale(1.04)';
+        document.body.appendChild(el);
+        quickSitesEl.classList.add('sorting');
+        document.body.classList.add('quick-sorting');
+    }
+
+    function updateTransform(e) {
+        const d = drag;
+        if (!d || !d.active) return;
+        const x = e.clientX - d.grabX - d.startRect.left;
+        const y = e.clientY - d.grabY - d.startRect.top;
+        d.el.style.transform = 'translate(' + x + 'px, ' + y + 'px) scale(1.04)';
+    }
+
+    function finalize(d) {
+        if (settling === d) settling = null;
+        const el = d.el;
+        const ph = d.placeholder;
+        el.classList.remove('dragging');
+        el.removeAttribute('style');
+        if (ph && ph.parentNode === quickSitesEl) quickSitesEl.insertBefore(el, ph);
+        else quickSitesEl.appendChild(el);
+        if (ph && ph.parentNode) ph.parentNode.removeChild(ph);
+        quickSitesEl.classList.remove('sorting');
+        document.body.classList.remove('quick-sorting');
+        commitQuickOrder();
+        /* 移除内联样式后个别情况下会残留空的 style 属性，下一帧再清一次 */
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => {
+                if (el.isConnected && el.getAttribute('style') === '') el.removeAttribute('style');
+            });
+        }
+    }
+
+    function settle(d, animate) {
+        const el = d.el;
+        const ph = d.placeholder;
+        if (!animate || reducedMotion() || !el.animate || !ph || !ph.parentNode) {
+            finalize(d);
+            return;
+        }
+        const target = ph.getBoundingClientRect();
+        const tx = target.left - d.startRect.left;
+        const ty = target.top - d.startRect.top;
+        settling = d;
+        let finished = false;
+        let anim = null;
+        const done = () => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            if (anim) { try { anim.cancel(); } catch (e) { /* ignore */ } }
+            finalize(d);
+        };
+        try {
+            anim = el.animate(
+                [{ transform: el.style.transform || 'translate(0px, 0px) scale(1.04)' },
+                 { transform: 'translate(' + tx + 'px, ' + ty + 'px) scale(1)' }],
+                { duration: SETTLE_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' }
+            );
+        } catch (e) {
+            finalize(d);
+            return;
+        }
+        const timer = setTimeout(done, SETTLE_MS + 90);
+        if (anim.finished && anim.finished.then) anim.finished.then(done, done);
+        else anim.addEventListener('finish', done);
+    }
+
+    function endDrag(e) {
+        if (!drag) return;
+        if (e && e.pointerId !== undefined && e.pointerId !== drag.pointerId) return;
+        const d = drag;
+        drag = null;
+        stopTimer(d);
+        if (!d.active) return;
+        suppressNextClick();
+        const animate = !!e && e.type !== 'pointercancel';
+        settle(d, animate);
+    }
+
+    quickSitesEl.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (drag || settling) return;
+        const el = e.target.closest ? e.target.closest('.quick-site') : null;
+        if (!el || !quickSitesEl.contains(el)) return;
+        if (quickSitesEl.querySelectorAll('.quick-site').length < 2) return;
+        suppressClick = false;
+        clearTimeout(suppressTimer);
+        drag = {
+            el: el,
+            pointerId: e.pointerId,
+            pointerType: e.pointerType || 'mouse',
+            startX: e.clientX,
+            startY: e.clientY,
+            lastX: e.clientX,
+            lastY: e.clientY,
+            active: false,
+            timer: null,
+            placeholder: null,
+            startRect: null,
+            grabX: 0,
+            grabY: 0
+        };
+        if (drag.pointerType === 'touch') {
+            drag.timer = setTimeout(() => {
+                if (!drag) return;
+                drag.timer = null;
+                activate({ clientX: drag.lastX, clientY: drag.lastY });
+            }, TOUCH_HOLD_MS);
+        }
+    });
+
+    document.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        drag.lastX = e.clientX;
+        drag.lastY = e.clientY;
+        const dx = e.clientX - drag.startX;
+        const dy = e.clientY - drag.startY;
+        if (!drag.active) {
+            if (drag.pointerType === 'touch') {
+                /* 长按前就移动视为页面滚动，不进入排序 */
+                if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+                    stopTimer(drag);
+                    drag = null;
+                }
+                return;
+            }
+            if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+            activate(e);
+            if (!drag || !drag.active) return;
+        }
+        if (e.cancelable) e.preventDefault();
+        updateTransform(e);
+        updatePlaceholder(e.clientX, e.clientY);
+    }, { passive: false });
+
+    document.addEventListener('pointerup', endDrag);
+    document.addEventListener('pointercancel', endDrag);
+    window.addEventListener('blur', () => { if (drag) endDrag(null); });
+
+    /* 触屏长按进入排序后阻止页面滚动，直至松手 */
+    document.addEventListener('touchmove', (e) => {
+        if (drag && drag.active && e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    /* 捕获阶段拦截拖拽结束后的那次 click，避免误打开链接 */
+    document.addEventListener('click', (e) => {
+        if (!suppressClick) return;
+        suppressClick = false;
+        clearTimeout(suppressTimer);
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+
+    quickSitesEl.addEventListener('dragstart', (e) => {
+        if (e.target.closest && e.target.closest('.quick-site')) e.preventDefault();
+    });
 }
 
 function renderWebsites() {
@@ -1417,6 +1716,7 @@ function init() {
     renderCategoryTabs();
     renderWebsites();
     renderQuickSites();
+    initQuickReorder();
     renderPersonalWorks();
     initWorksToggle();
     initHomeDirectory();
