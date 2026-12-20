@@ -306,13 +306,7 @@ body[data-scene="image"] {
     display: block;
 }
 
-.bg-image-layer::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(6, 10, 24, 0.26) 0%, rgba(6, 10, 24, 0.36) 46%, rgba(6, 10, 24, 0.52) 100%);
-    pointer-events: none;
-}
+
 
 #bgCanvas {
     position: fixed;
@@ -393,7 +387,9 @@ body.dark-mode::after {
 }
 
 body.has-scene::before,
-body.has-scene::after {
+body.has-scene::after,
+body[data-scene="image"]::before,
+body[data-scene="image"]::after {
     opacity: 0;
     animation: none;
 }
@@ -880,6 +876,7 @@ body.dark-mode .bg-palette-custom.active {
 }
 
 .bg-image-preview {
+    position: relative;
     flex: 1 1 118px;
     min-height: 108px;
     display: flex;
@@ -890,7 +887,7 @@ body.dark-mode .bg-palette-custom.active {
     background-color: rgba(255, 255, 255, 0.04);
     background-image: linear-gradient(135deg, rgba(80, 110, 200, 0.28), rgba(18, 26, 54, 0.32));
     background-size: cover;
-    background-position: center;
+    background-position: 50% 50%;
     background-repeat: no-repeat;
     color: var(--text-secondary);
     font-size: 11.5px;
@@ -901,11 +898,109 @@ body.dark-mode .bg-palette-custom.active {
 }
 
 .bg-image-preview.has-image {
+    flex: 0 0 auto;
+    min-height: 0;
+    margin: 0 auto;
     background-image: none;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
-.bg-image-preview.has-image span {
+/* 图片场景下可直接在页面空白处拖动背景取景 */
+body[data-scene="image"] {
+    cursor: grab;
+}
+
+body.img-dragging,
+body.img-dragging * {
+    cursor: grabbing !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+}
+
+.bg-image-preview.dragging {
+    cursor: grabbing;
+}
+
+.bg-image-empty {
+    pointer-events: none;
+}
+
+.bg-image-tip {
     display: none;
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(8, 12, 26, 0.58);
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+    transition: opacity 0.2s;
+}
+
+.bg-image-tip i {
+    font-size: 10px;
+}
+
+.bg-image-tip-short {
+    display: none;
+}
+
+/* 窄屏预览框较窄，提示只保留精简文案 */
+@media (max-width: 767px) {
+    .bg-image-tip-long {
+        display: none;
+    }
+
+    .bg-image-tip-short {
+        display: inline;
+    }
+}
+
+/* 缩放比例浮标：仅在放大裁取（>100%）时显示 */
+.bg-image-zoom {
+    display: none;
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: rgba(8, 12, 26, 0.6);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.bg-image-zoom.show {
+    display: inline-flex;
+}
+
+.bg-image-preview.has-image .bg-image-empty {
+    display: none;
+}
+
+.bg-image-preview.has-image .bg-image-tip {
+    display: inline-flex;
+}
+
+.bg-image-preview.dragging .bg-image-tip {
+    opacity: 0;
 }
 
 .bg-image-preview:hover,
@@ -2935,10 +3030,6 @@ body.has-scene footer {
         gap: 12px;
         border-top: none;
         border-left: 1px solid var(--glass-line);
-    }
-
-    .bg-panel.has-image .bg-image-preview {
-        min-height: 132px;
     }
 }
 

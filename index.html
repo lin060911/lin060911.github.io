@@ -94,10 +94,13 @@
                                 <span class="bg-palette-note">仅保存在本机</span>
                             </div>
                             <div class="bg-image-preview" id="bgImagePreview" role="button" tabindex="0" title="点击选择图片">
-                                <span>点击选择图片</span>
+                                <span class="bg-image-empty">点击选择图片</span>
+                                <span class="bg-image-tip"><i class="fas fa-up-down-left-right"></i> <span class="bg-image-tip-long">拖动位置 · 滚轮缩放</span><span class="bg-image-tip-short">拖动 · 缩放</span></span>
+                                <span class="bg-image-zoom" id="bgImageZoom" aria-hidden="true"></span>
                             </div>
                             <div class="bg-image-actions">
                                 <button type="button" class="bg-image-btn primary" id="bgImagePick"><i class="fas fa-upload"></i> 选择图片</button>
+                                <button type="button" class="bg-image-btn" id="bgImageCenter" title="将图片居中显示"><i class="fas fa-crosshairs"></i> 居中</button>
                                 <button type="button" class="bg-image-btn" id="bgImageClear"><i class="fas fa-trash-can"></i> 清除</button>
                             </div>
                             <input type="file" id="bgImageInput" accept="image/*" hidden>

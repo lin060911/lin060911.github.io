@@ -16,6 +16,10 @@
     var STORAGE_KEY = 'navBgScene';
     var PALETTE_KEY = 'navBgPalettes';
     var IMAGE_KEY = 'navBgImage';
+    var IMAGE_POS_KEY = 'navBgImagePos';
+    var IMAGE_ZOOM_MIN = 1;
+    var IMAGE_ZOOM_MAX = 4;
+    var IMAGE_ZOOM_SPEED = 0.0018;
     var SCENES = ['none', 'dark', 'aurora', 'silk', 'fog', 'ripple', 'moon', 'latent', 'latentsoft', 'image'];
     var WEBGL_SCENES = ['aurora', 'silk', 'fog', 'ripple', 'moon', 'latent', 'latentsoft'];
     var HEX_RE = /^#[0-9a-f]{6}$/i;
@@ -161,13 +165,20 @@
         var imageLayer = document.getElementById('bgImage');
         var imagePanel = document.getElementById('bgImagePanel');
         var imagePreview = document.getElementById('bgImagePreview');
+        var imageZoomBadge = document.getElementById('bgImageZoom');
         var imagePick = document.getElementById('bgImagePick');
+        var imageCenter = document.getElementById('bgImageCenter');
         var imageClear = document.getElementById('bgImageClear');
         var imageInput = document.getElementById('bgImageInput');
 
         var current = 'none';
         var paletteStates = loadPalettes();
         var imageData = readStoredImage();
+        var imageStored = readStoredImageState();
+        var imagePos = { x: imageStored.x, y: imageStored.y };
+        var imageZoom = imageStored.zoom;
+        var imageNatural = { w: 0, h: 0 };
+        loadImageNatural(imageData);
 
         function isWebGLScene(name) {
             return WEBGL_SCENES.indexOf(name) >= 0;
@@ -505,8 +516,131 @@
             return null;
         }
 
+        function clampImageZoom(value) {
+            return Math.round(clampNum(value, IMAGE_ZOOM_MIN, IMAGE_ZOOM_MAX) * 10000) / 10000;
+        }
+
+        function readStoredImageState() {
+            try {
+                var raw = JSON.parse(localStorage.getItem(IMAGE_POS_KEY));
+                if (raw && typeof raw.x === 'number' && typeof raw.y === 'number' && isFinite(raw.x) && isFinite(raw.y)) {
+                    var z = typeof raw.zoom === 'number' && isFinite(raw.zoom) ? raw.zoom : IMAGE_ZOOM_MIN;
+                    return { x: clampImagePos(raw.x), y: clampImagePos(raw.y), zoom: clampImageZoom(z) };
+                }
+            } catch (e) { /* ignore */ }
+            return { x: 50, y: 50, zoom: IMAGE_ZOOM_MIN };
+        }
+
+        /* 取景位置以百分比表示（对应 background-position），50/50 为居中；
+           裁取范围由 imageZoom 控制（1 = 铺满视图，最大 4 倍） */
+        function clampImagePos(value) {
+            return clampNum(Math.round(value * 10) / 10, 0, 100);
+        }
+
+        function storeImagePos() {
+            try {
+                localStorage.setItem(IMAGE_POS_KEY, JSON.stringify({ x: imagePos.x, y: imagePos.y, zoom: imageZoom }));
+            } catch (e) { /* ignore */ }
+        }
+
         function toastMsg(msg, type) {
             if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
+        }
+
+        /* 按「铺满视图」的尺寸乘以缩放倍数设置背景大小，background-position 百分比语义保持不变 */
+        function applyImageSize(el, cw, ch) {
+            if (!el) return;
+            var nw = imageNatural.w, nh = imageNatural.h;
+            if (!imageData || !nw || !nh || !(cw > 0) || !(ch > 0)) {
+                el.style.removeProperty('background-size');
+                return;
+            }
+            var scale = Math.max(cw / nw, ch / nh) * imageZoom;
+            el.style.backgroundSize = Math.round(nw * scale) + 'px ' + Math.round(nh * scale) + 'px';
+        }
+
+        function applyImagePos() {
+            var pos = imagePos.x + '% ' + imagePos.y + '%';
+            if (imageLayer) {
+                imageLayer.style.backgroundPosition = pos;
+                applyImageSize(imageLayer, window.innerWidth || 1, window.innerHeight || 1);
+            }
+            if (imagePreview) {
+                imagePreview.style.backgroundPosition = pos;
+                var rect = imagePreview.getBoundingClientRect();
+                applyImageSize(imagePreview, rect.width, rect.height);
+            }
+            if (imageZoomBadge) {
+                var zoomed = !!imageData && imageZoom > IMAGE_ZOOM_MIN + 0.001;
+                imageZoomBadge.textContent = Math.round(imageZoom * 100) + '%';
+                imageZoomBadge.classList.toggle('show', zoomed);
+            }
+            if (imageCenter) {
+                imageCenter.disabled = !imageData || (imagePos.x === 50 && imagePos.y === 50);
+            }
+        }
+
+        function setImagePos(x, y, persist) {
+            imagePos.x = clampImagePos(x);
+            imagePos.y = clampImagePos(y);
+            applyImagePos();
+            if (persist) storeImagePos();
+        }
+
+        function normalizeWheelDelta(e) {
+            var dy = e.deltaY || 0;
+            if (e.deltaMode === 1) dy *= 16;
+            else if (e.deltaMode === 2) dy *= 100;
+            return dy;
+        }
+
+        /* 滚轮缩放裁取范围：向上滚放大（裁取范围变小），向下滚缩小，最小 1 倍铺满 */
+        function zoomImageBy(deltaY) {
+            if (!imageData || !deltaY) return;
+            var next = clampImageZoom(imageZoom * Math.exp(-deltaY * IMAGE_ZOOM_SPEED));
+            if (Math.abs(next - imageZoom) < 0.00005) return;
+            imageZoom = next;
+            applyImagePos();
+            storeImagePos();
+            body.classList.add('img-recent');
+        }
+
+        function loadImageNatural(data) {
+            imageNatural = { w: 0, h: 0 };
+            if (!data) return;
+            var probe = new Image();
+            probe.onload = function () {
+                if (imageData !== data) return;
+                imageNatural = { w: probe.naturalWidth || probe.width || 0, h: probe.naturalHeight || probe.height || 0 };
+                applyImagePos();
+            };
+            probe.src = data;
+        }
+
+        /* 预览框保持与当前网页视口相同的宽高比，拖动预览和拖动整页取景比例一致 */
+        function syncPreviewSize() {
+            if (!imagePreview) return;
+            if (!imageData || !imagePreview.parentElement) {
+                imagePreview.style.removeProperty('width');
+                imagePreview.style.removeProperty('height');
+                return;
+            }
+            var col = imagePreview.parentElement;
+            var cs = window.getComputedStyle(col);
+            var avail = col.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+            if (!(avail > 0)) return;
+            var ar = (window.innerWidth || 1) / Math.max(1, window.innerHeight || 1);
+            var maxH = 190;
+            var w = avail;
+            var h = w / ar;
+            if (h > maxH) {
+                h = maxH;
+                w = h * ar;
+            }
+            w = Math.min(avail, Math.max(76, Math.round(w)));
+            h = Math.max(54, Math.round(h));
+            imagePreview.style.width = w + 'px';
+            imagePreview.style.height = h + 'px';
         }
 
         function syncImageUI() {
@@ -522,19 +656,31 @@
                     imagePreview.style.removeProperty('background-image');
                     imagePreview.classList.remove('has-image');
                 }
+                imagePreview.title = imageData ? '拖动调整位置，滚轮缩放裁取大小，方向键微调' : '点击选择图片';
+                imagePreview.setAttribute('aria-label', imageData ? '拖动调整背景图显示位置，滚轮缩放裁取大小，方向键微调' : '点击选择图片');
             }
             if (imageClear) imageClear.disabled = !imageData;
+            syncPreviewSize();
+            applyImagePos();
         }
 
         function saveImageData(data) {
             try {
                 if (data) localStorage.setItem(IMAGE_KEY, data);
-                else localStorage.removeItem(IMAGE_KEY);
+                else {
+                    localStorage.removeItem(IMAGE_KEY);
+                    localStorage.removeItem(IMAGE_POS_KEY);
+                }
             } catch (e) {
                 toastMsg('图片体积过大，无法保存到浏览器', 'error');
                 return false;
             }
             imageData = data || null;
+            if (!imageData) {
+                imagePos = { x: 50, y: 50 };
+                imageZoom = IMAGE_ZOOM_MIN;
+            }
+            loadImageNatural(imageData);
             syncImageUI();
             return true;
         }
@@ -587,6 +733,10 @@
                         toastMsg('处理图片失败', 'error');
                         return;
                     }
+                    /* 更换新图片时取景回到居中并恢复 1 倍铺满 */
+                    imagePos = { x: 50, y: 50 };
+                    imageZoom = IMAGE_ZOOM_MIN;
+                    try { localStorage.removeItem(IMAGE_POS_KEY); } catch (e) { /* ignore */ }
                     if (saveImageData(data)) toastMsg('背景图片已更新', 'success');
                 };
                 img.src = String(reader.result || '');
@@ -599,13 +749,200 @@
         }
 
         if (imagePick) imagePick.addEventListener('click', pickImage);
+        /* ---------- 拖动取景 ----------
+           预览框保持与网页视口相同宽高比；预览内拖动按预览溢出量换算，
+           页面背景处拖动按视口溢出量换算，两处都 1:1 跟手 */
+        function previewOverflow() {
+            var rect = imagePreview.getBoundingClientRect();
+            var cw = rect.width || 1, ch = rect.height || 1;
+            var nw = imageNatural.w, nh = imageNatural.h;
+            if (!nw || !nh) return { ox: cw * 0.5, oy: ch * 0.5 };
+            var scale = Math.max(cw / nw, ch / nh) * imageZoom;
+            return { ox: nw * scale - cw, oy: nh * scale - ch };
+        }
+
+        function viewportOverflow() {
+            var cw = window.innerWidth || 1, ch = window.innerHeight || 1;
+            var nw = imageNatural.w, nh = imageNatural.h;
+            if (!nw || !nh) return { ox: 0, oy: 0, known: false };
+            var scale = Math.max(cw / nw, ch / nh) * imageZoom;
+            return { ox: nw * scale - cw, oy: nh * scale - ch, known: true };
+        }
+
+        var IMAGE_PAN_EXCLUDE = 'a, button, input, textarea, select, option, label, summary, ' +
+            '[contenteditable="true"], [role="button"], [role="menuitem"], [role="menuitemradio"], ' +
+            '.bg-picker, .search-bar, .engine-menu, .search-suggestions, .suggestion-item, ' +
+            '.website-card, .quick-site, .work-card, .custom-site, .tab, .category-tabs, ' +
+            '.browse-toggle, .hero-brand, .directory, .context-menu, .modal, .modal-overlay, .add-modal, .toast';
+
+        function isImagePanTarget(target) {
+            if (current !== 'image' || !imageData || !target || !target.closest) return false;
+            return !target.closest(IMAGE_PAN_EXCLUDE);
+        }
+
+        var imageDrag = null;
+
         if (imagePreview) {
-            imagePreview.addEventListener('click', pickImage);
+            imagePreview.addEventListener('pointerdown', function (e) {
+                if (!imageData) return;
+                if (e.button != null && e.button !== 0) return;
+                /* 点击预览即聚焦，拖动后可直接用方向键微调 */
+                try { imagePreview.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+                imageDrag = {
+                    id: e.pointerId,
+                    sx: e.clientX,
+                    sy: e.clientY,
+                    ox: imagePos.x,
+                    oy: imagePos.y,
+                    range: previewOverflow()
+                };
+                try { imagePreview.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+                imagePreview.classList.add('dragging');
+                body.classList.add('img-dragging');
+                e.preventDefault();
+            });
+            imagePreview.addEventListener('pointermove', function (e) {
+                if (!imageDrag || e.pointerId !== imageDrag.id) return;
+                var dx = e.clientX - imageDrag.sx;
+                var dy = e.clientY - imageDrag.sy;
+                var range = imageDrag.range;
+                var nx = range.ox > 1 ? imageDrag.ox - (dx / range.ox) * 100 : imageDrag.ox;
+                var ny = range.oy > 1 ? imageDrag.oy - (dy / range.oy) * 100 : imageDrag.oy;
+                setImagePos(nx, ny, false);
+            });
+            function endImageDrag(e) {
+                if (!imageDrag || e.pointerId !== imageDrag.id) return;
+                imageDrag = null;
+                imagePreview.classList.remove('dragging');
+                body.classList.remove('img-dragging');
+                try { imagePreview.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+                storeImagePos();
+            }
+            imagePreview.addEventListener('pointerup', endImageDrag);
+            imagePreview.addEventListener('pointercancel', endImageDrag);
+            imagePreview.addEventListener('click', function () {
+                if (!imageData) pickImage();
+            });
             imagePreview.addEventListener('keydown', function (e) {
+                if (imageData) return;
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     pickImage();
                 }
+            });
+            /* 预览框内滚轮直接缩放裁取范围（阻止面板/页面滚动） */
+            imagePreview.addEventListener('wheel', function (e) {
+                if (!imageData) return;
+                var dy = normalizeWheelDelta(e);
+                if (!dy) return;
+                e.preventDefault();
+                zoomImageBy(dy);
+            }, { passive: false });
+        }
+
+        /* 页面背景处直接拖动取景：只响应非交互区域，4px 内视为普通点击 */
+        var pagePan = null;
+
+        document.addEventListener('pointerdown', function (e) {
+            if (e.button != null && e.button !== 0) return;
+            if (!isImagePanTarget(e.target)) {
+                if (current === 'image') body.classList.remove('img-recent');
+                return;
+            }
+            if (e.target.closest && e.target.closest('.bg-image-preview')) return;
+            var range = viewportOverflow();
+            if (range.known && range.ox <= 1 && range.oy <= 1) {
+                toastMsg('图片比例与屏幕一致，无需调整位置', 'info');
+                body.classList.remove('img-recent');
+                return;
+            }
+            pagePan = {
+                id: e.pointerId,
+                sx: e.clientX,
+                sy: e.clientY,
+                ox: imagePos.x,
+                oy: imagePos.y,
+                range: range,
+                el: e.target,
+                started: false
+            };
+        });
+
+        document.addEventListener('pointermove', function (e) {
+            if (!pagePan || e.pointerId !== pagePan.id) return;
+            var dx = e.clientX - pagePan.sx;
+            var dy = e.clientY - pagePan.sy;
+            if (!pagePan.started) {
+                if (Math.abs(dx) + Math.abs(dy) < 4) return;
+                pagePan.started = true;
+                body.classList.add('img-dragging');
+                if (pagePan.el && pagePan.el.setPointerCapture) {
+                    try { pagePan.el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+                }
+            }
+            var range = pagePan.range;
+            var nx = range.ox > 1 ? pagePan.ox - (dx / range.ox) * 100 : pagePan.ox;
+            var ny = range.oy > 1 ? pagePan.oy - (dy / range.oy) * 100 : pagePan.oy;
+            setImagePos(nx, ny, false);
+        });
+
+        function endPagePan(e) {
+            if (!pagePan || e.pointerId !== pagePan.id) return;
+            var pan = pagePan;
+            pagePan = null;
+            body.classList.remove('img-dragging');
+            if (pan.el && pan.el.releasePointerCapture) {
+                try { pan.el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+            }
+            if (pan.started) {
+                storeImagePos();
+                body.classList.add('img-recent');
+            }
+        }
+        document.addEventListener('pointerup', endPagePan);
+        document.addEventListener('pointercancel', endPagePan);
+
+        /* 方向键微调：面板打开、预览聚焦或刚拖动过背景时生效 */
+        document.addEventListener('keydown', function (e) {
+            if (current !== 'image' || !imageData) return;
+            if (e.altKey || e.ctrlKey || e.metaKey) return;
+            var t = e.target;
+            if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+            var engaged = panel.classList.contains('show') ||
+                document.activeElement === imagePreview ||
+                body.classList.contains('img-recent');
+            if (!engaged) return;
+            var step = e.shiftKey ? 10 : 2;
+            var handled = true;
+            if (e.key === 'ArrowLeft') setImagePos(imagePos.x - step, imagePos.y, true);
+            else if (e.key === 'ArrowRight') setImagePos(imagePos.x + step, imagePos.y, true);
+            else if (e.key === 'ArrowUp') setImagePos(imagePos.x, imagePos.y - step, true);
+            else if (e.key === 'ArrowDown') setImagePos(imagePos.x, imagePos.y + step, true);
+            else handled = false;
+            if (handled) e.preventDefault();
+        });
+
+        /* 页面空白处滚轮缩放：与方向键一致，面板打开、预览聚焦或刚拖动/缩放过背景时生效，
+           卡片、搜索框等交互区域仍保持正常滚动 */
+        document.addEventListener('wheel', function (e) {
+            if (current !== 'image' || !imageData) return;
+            var t = e.target;
+            if (t && t.closest && (t.closest('.bg-image-preview') || t.closest('.bg-panel'))) return;
+            if (!isImagePanTarget(t)) return;
+            var engaged = panel.classList.contains('show') ||
+                document.activeElement === imagePreview ||
+                body.classList.contains('img-recent');
+            if (!engaged) return;
+            var dy = normalizeWheelDelta(e);
+            if (!dy) return;
+            e.preventDefault();
+            zoomImageBy(dy);
+        }, { passive: false });
+
+        if (imageCenter) {
+            imageCenter.addEventListener('click', function () {
+                if (!imageData) return;
+                setImagePos(50, 50, true);
             });
         }
         if (imageInput) {
@@ -792,6 +1129,11 @@
         });
 
         /* ---------- 窗口尺寸变化 ---------- */
+        window.addEventListener('resize', function () {
+            syncPreviewSize();
+            applyImagePos();
+        });
+
         var resizeTimer = null;
         window.addEventListener('resize', function () {
             if (!isWebGLScene(current) || !window.RMShaderBG) return;
