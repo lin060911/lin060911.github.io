@@ -1858,8 +1858,9 @@ body.has-scene .quick-site.dragging {
 /* ---------------------------- 个人作品（底部可折叠） ---------------------------- */
 .works-showcase {
     position: relative;
-    width: min(760px, 100%);
-    margin: 30px auto 0;
+    /* 与搜索框（.search-container max-width 680px）等宽 */
+    width: min(680px, 100%);
+    margin: 24px auto 0;
     border-radius: 22px;
     background: var(--glass-soft);
     border: 1px solid var(--glass-border);
@@ -2000,7 +2001,8 @@ body.has-scene .quick-site.dragging {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 7px;
-    padding: 0 12px 12px;
+    /* 顶部留白：第一排卡片悬停上浮 -3px 及投影不被折叠容器裁切 */
+    padding: 8px 12px 10px;
 }
 
 .work-card {
@@ -2193,6 +2195,12 @@ body.dir-open .directory {
 .directory-inner {
     min-height: 0;
     overflow: hidden;
+    /* 收起时不留上下内边距，避免目录折叠后仍占位把个人作品区挤出首屏 */
+    padding: 0 24px;
+    transition: padding 0.6s cubic-bezier(0.22, 0.82, 0.18, 1);
+}
+
+body.dir-open .directory-inner {
     padding: 12px 24px 46px;
 }
 
@@ -3097,6 +3105,10 @@ body.has-scene footer {
     }
 
     .directory-inner {
+        padding: 0 8px;
+    }
+
+    body.dir-open .directory-inner {
         padding: 10px 8px 38px;
     }
 
@@ -3242,7 +3254,7 @@ body.has-scene footer {
     }
 
     .works-showcase {
-        margin-top: 22px;
+        margin-top: 20px;
         border-radius: 20px;
     }
 
@@ -3261,7 +3273,7 @@ body.has-scene footer {
     }
 
     .works-grid {
-        padding: 0 10px 11px;
+        padding: 7px 10px 10px;
     }
 
     .works-grid {
@@ -3314,7 +3326,7 @@ body.has-scene footer {
 
 @media (max-width: 360px) {
     .works-showcase {
-        margin-top: 18px;
+        margin-top: 16px;
     }
 
     .works-head {
@@ -3344,7 +3356,7 @@ body.has-scene footer {
     }
 
     .works-grid {
-        padding: 0 9px 10px;
+        padding: 6px 9px 9px;
     }
 
     .work-icon {
