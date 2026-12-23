@@ -174,6 +174,7 @@ const originalWebsites = [
     { id:"demine", name:"反向扫雷", url:"https://lin060911.github.io/deMine/", category:"游戏", icon:"", image:"./images/bomb.webp", color:"#6ae03f", iconColor:"#ffffff", desc:"逆向思维逻辑解密", personal: true },
     { id:"danyu", name:"弹雨漫步", url:"https://lin060911.github.io/NS/", category:"游戏", icon:"", image:"./images/ns.webp", color:"#2d2f47", iconColor:"#ffffff", desc:"轻量化肉鸽弹幕射击", personal: true },
     { id:"tsense", name:"时间感测试", url:"https://lin060911.github.io/tSense/", category:"游戏", icon:"fa-solid fa-clock", image:"", color:"#3f87e0", iconColor:"#ffffff", desc:"人体内在时钟校准", personal: true },
+    { id:"make24", name:"算24点", url:"https://lin060911.github.io/Make24/", category:"游戏", icon:"", image:"./images/make24.svg", color:"#f03e52", iconColor:"#ffffff", desc:"四则运算益智挑战", personal: true },
 
 ];
 
