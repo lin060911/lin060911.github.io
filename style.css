@@ -2033,6 +2033,22 @@ body.has-scene .work-card:hover {
     border-color: rgba(255, 255, 255, 0.26);
 }
 
+/* 仅「反向扫雷」卡片：用一层很淡的主题色轻染，作为作品区首卡的区分 */
+.work-card--accent {
+    background:
+        linear-gradient(155deg, var(--accent-soft), var(--accent-soft-strong)),
+        var(--glass-bg);
+    border-color: var(--ring);
+}
+
+.work-card--accent:hover {
+    background:
+        linear-gradient(155deg, var(--accent-soft-strong), var(--accent-soft-strong)),
+        var(--glass-strong);
+    border-color: var(--ring);
+    box-shadow: 0 10px 24px var(--accent-shadow), var(--inset);
+}
+
 .work-card:focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;

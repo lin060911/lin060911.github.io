@@ -168,10 +168,10 @@ const originalWebsites = [
     // 游戏
     { id:"steam", name:"steam", url:"https://store.steampowered.com/", category:"游戏", icon:"", image:"./images/logos/steam.svg", color:"#ffffff", iconColor:"#ffffff", desc:"蒸汽平台" },
     { id:"4399", name:"4399", url:"https://www.4399.com/", category:"游戏", icon:"", image:"./images/logos/4399.webp", color:"#74be1c", iconColor:"#ffffff", desc:"在线休闲小游戏平台" },
+    { id:"demine", name:"反向扫雷", url:"https://lin060911.github.io/deMine/", category:"游戏", icon:"", image:"./images/bomb.webp", color:"#6ae03f", iconColor:"#ffffff", desc:"逆向思维逻辑解密", personal: true, accentCard: true },
     { id:"react-test", name:"反应测试中心", url:"https://lin060911.github.io/react/", category:"游戏", icon:"", image:"./images/react.webp", color:"#1e1e1e", iconColor:"#ffffff", desc:"反应速度测试", personal: true },
     { id:"1game", name:"来一把!", url:"https://lin060911.github.io/1game/", category:"游戏", icon:"", image:"./images/1game.webp", color:"#4a69e5", iconColor:"#ffffff", desc:"双人battle小游戏", personal: true },
     { id:"color-master", name:"色彩大师", url:"https://lin060911.github.io/color/", category:"游戏", icon:"", image:"./images/color.webp", color:"#d86e7d", iconColor:"#ffffff", desc:"色差辨别挑战", personal: true },
-    { id:"demine", name:"反向扫雷", url:"https://lin060911.github.io/deMine/", category:"游戏", icon:"", image:"./images/bomb.webp", color:"#6ae03f", iconColor:"#ffffff", desc:"逆向思维逻辑解密", personal: true },
     { id:"danyu", name:"弹雨漫步", url:"https://lin060911.github.io/NS/", category:"游戏", icon:"", image:"./images/ns.webp", color:"#2d2f47", iconColor:"#ffffff", desc:"轻量化肉鸽弹幕射击", personal: true },
     { id:"tsense", name:"时间感测试", url:"https://lin060911.github.io/tSense/", category:"游戏", icon:"fa-solid fa-clock", image:"", color:"#3f87e0", iconColor:"#ffffff", desc:"人体内在时钟校准", personal: true },
     { id:"make24", name:"算24点", url:"https://lin060911.github.io/Make24/", category:"游戏", icon:"", image:"./images/make24.svg", color:"#f03e52", iconColor:"#ffffff", desc:"四则运算益智挑战", personal: true },
@@ -1086,7 +1086,8 @@ function renderPersonalWorks() {
         const bgColor = site.color || '#4a6de5';
         const safeName = escapeHtml(site.name);
         const iconHtml = getSiteIconHtml(site);
-        return `<a class="work-card" data-id="${escapeHtml(site.id)}" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(site.desc || site.name)}（右键可固定到常用栏）">
+        const cardClass = 'work-card' + (site.accentCard ? ' work-card--accent' : '');
+        return `<a class="${cardClass}" data-id="${escapeHtml(site.id)}" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(site.desc || site.name)}（右键可固定到常用栏）">
             <span class="work-icon" style="background:${escapeHtml(bgColor)};color:${escapeHtml(iconColor)}">${iconHtml}</span>
             <span class="work-info">
                 <span class="work-name">${safeName}</span>
