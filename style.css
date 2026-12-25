@@ -2081,6 +2081,11 @@ body.has-scene .work-card:hover {
     object-fit: contain;
 }
 
+/* 让 SVG 图标铺满整个图标容器（去掉内边距） */
+.work-icon.work-icon--fill img[src$=".svg"] {
+    padding: 0;
+}
+
 .work-card:hover .work-icon {
     transform: scale(1.06) rotate(-3deg);
 }
