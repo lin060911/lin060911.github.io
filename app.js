@@ -170,14 +170,14 @@ const originalWebsites = [
     { id:"4399", name:"4399", url:"https://www.4399.com/", category:"游戏", icon:"", image:"./images/logos/4399.webp", color:"#74be1c", iconColor:"#ffffff", desc:"在线休闲小游戏平台" },
 
 
-    { id:"demine", name:"反向扫雷", url:"https://lin060911.github.io/deMine/", category:"游戏", icon:"", image:"./images/bomb.webp", color:"#6ae03f", iconColor:"#ffffff", desc:"逆向思维逻辑解密", personal: true, accentCard: true },
+    { id:"demine", name:"反向扫雷", url:"https://lin060911.github.io/deMine/", category:"游戏", icon:"", image:"./images/bomb.webp", color:"#8fd377", iconColor:"#ffffff", desc:"逆向思维逻辑解密", personal: true, accentCard: true },
     { id:"1game", name:"来一把!", url:"https://lin060911.github.io/1game/", category:"游戏", icon:"", image:"./images/1game.webp", color:"#4a69e5", iconColor:"#ffffff", desc:"双人battle小游戏", personal: true },
-    { id:"react-test", name:"反应测试中心", url:"https://lin060911.github.io/react/", category:"游戏", icon:"", image:"./images/react.webp", color:"#1e1e1e", iconColor:"#ffffff", desc:"反应速度测试", personal: true },
-    { id:"memory", name:"记忆力测试中心", url:"https://lin060911.github.io/memory/", category:"游戏", icon:"", image:"./images/memory.svg", color:"#e3a81e", iconColor:"#f7c948", desc:"记忆力测试挑战", personal: true, fillIcon: true },
-    { id:"make24", name:"算24点", url:"https://lin060911.github.io/Make24/", category:"游戏", icon:"", image:"./images/make24.svg", color:"#f03e52", iconColor:"#ffffff", desc:"四则运算益智挑战", personal: true },
-    { id:"color-master", name:"色彩大师", url:"https://lin060911.github.io/color/", category:"游戏", icon:"", image:"./images/color.webp", color:"#d86e7d", iconColor:"#ffffff", desc:"色差辨别挑战", personal: true },
+    { id:"react-test", name:"反应测试中心", url:"https://lin060911.github.io/react/", category:"游戏", icon:"", image:"./images/react.webp", color:"#40e231", iconColor:"#ffffff", desc:"反应速度测试", personal: true },
+    { id:"memory", name:"记忆力测试中心", url:"https://lin060911.github.io/memory/", category:"游戏", icon:"", image:"./images/memory.webp", color:"#d8be2b", iconColor:"#f7c948", desc:"记忆力测试挑战", personal: true },
+    { id:"make24", name:"算24点", url:"https://lin060911.github.io/Make24/", category:"游戏", icon:"", image:"./images/make24.webp", color:"#f03e52", iconColor:"#ffffff", desc:"四则运算益智挑战", personal: true },
+    { id:"color-master", name:"色彩大师", url:"https://lin060911.github.io/color/", category:"游戏", icon:"", image:"./images/color.webp", color:"#ffffff", iconColor:"#ffffff", desc:"色差辨别挑战", personal: true },
     { id:"danyu", name:"弹雨漫步", url:"https://lin060911.github.io/NS/", category:"游戏", icon:"", image:"./images/ns.webp", color:"#2d2f47", iconColor:"#ffffff", desc:"轻量化肉鸽弹幕射击", personal: true },
-    { id:"tsense", name:"时间感测试", url:"https://lin060911.github.io/tSense/", category:"游戏", icon:"fa-solid fa-clock", image:"", color:"#3f87e0", iconColor:"#ffffff", desc:"人体内在时钟校准", personal: true },
+    { id:"tsense", name:"时间感测试", url:"https://lin060911.github.io/tSense/", category:"游戏", icon:"fas fa-clock", image:"", color:"#3f87e0", iconColor:"#ffffff", desc:"人体内在时钟校准", personal: true },
 
 ];
 
@@ -606,12 +606,16 @@ function buildFaviconCandidates(rawUrl) {
 
 /* 生成站点图标 HTML：自定义站点选了「网站图标」时先加载 favicon，全部失败再由全局 error 监听回退为预设图标 */
 function getSiteIconHtml(site) {
-    if (site.image) return `<img src="${escapeHtml(site.image)}" alt="" loading="lazy" decoding="async">`;
+    if (site.image) {
+        /* 矢量线条符号（Simple Icons SVG）统一加 is-glyph 按比例内缩，位图图标铺满图标块 */
+        const glyphClass = /\.svg(?:[?#]|$)/i.test(site.image) ? ' is-glyph' : '';
+        return `<img class="site-icon-img${glyphClass}" src="${escapeHtml(site.image)}" alt="" loading="lazy" decoding="async">`;
+    }
     const fallbackIcon = escapeHtml(site.icon || 'fas fa-globe');
     if (site.iconMode === 'favicon') {
         const list = buildFaviconCandidates(site.url);
         if (list.length) {
-            return `<img class="site-favicon" src="${escapeHtml(list[0])}" alt="" decoding="async" referrerpolicy="no-referrer" data-favicon-site="${escapeHtml(site.url)}" data-favicon-step="0" data-fallback-icon="${fallbackIcon}">`;
+            return `<img class="site-icon-img site-favicon" src="${escapeHtml(list[0])}" alt="" decoding="async" referrerpolicy="no-referrer" data-favicon-site="${escapeHtml(site.url)}" data-favicon-step="0" data-fallback-icon="${fallbackIcon}">`;
         }
     }
     return `<i class="${fallbackIcon}"></i>`;
@@ -1090,9 +1094,8 @@ function renderPersonalWorks() {
         const safeName = escapeHtml(site.name);
         const iconHtml = getSiteIconHtml(site);
         const cardClass = 'work-card' + (site.accentCard ? ' work-card--accent' : '');
-        const iconClass = 'work-icon' + (site.fillIcon ? ' work-icon--fill' : '');
         return `<a class="${cardClass}" data-id="${escapeHtml(site.id)}" href="${escapeHtml(site.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(site.desc || site.name)}（右键可固定到常用栏）">
-            <span class="${iconClass}" style="background:${escapeHtml(bgColor)};color:${escapeHtml(iconColor)}">${iconHtml}</span>
+            <span class="work-icon" style="background:${escapeHtml(bgColor)};color:${escapeHtml(iconColor)}">${iconHtml}</span>
             <span class="work-info">
                 <span class="work-name">${safeName}</span>
                 <span class="work-desc">${escapeHtml(site.desc || '')}</span>
