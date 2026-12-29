@@ -1,149 +1,76 @@
 /* ============================================================
-   背景效果切换
-   - 默认「浅色」：纯 CSS 流动光斑（浅色）
-   - 「深色」：纯 CSS 流动光斑（深色玻璃主题）
-   - 7 种 WebGL 背景：调用 webgl-bg.js（RMShaderBG）的着色器
-     极光 / 丝绸 / 烟雾 / 波纹 / 月夜 / 隐现 / 隐现·柔
+   背景效果切换（新版）
+   - 桌面 / 系统主题：跟随系统（auto）自动切换浅色 / 深色
+   - 纯色玻璃：浅色 / 深色
+   - 动态背景：直接读取 bg-lab/scenes.js（来自 WEBGL 项目）
+       · 主面板保留常用快捷项：极光 / 丝绸 / 烟雾 / 月夜 / 隐现
+       · 「更多」打开右侧抽屉，可选全部 23 套 WebGL 背景
    - 「自定义图片」：本地图片作为封面背景，压缩后存 localStorage('navBgImage')
-   - 选择结果保存在 localStorage('navBgScene')，主题随背景同步
-   - 每个动态背景有独立的配色（最多 3 个可调颜色，角色随场景不同），
-     并各自拥有专属的预设色系（不再共用通用色系）；
-     状态保存在 localStorage('navBgPalettes') = { 场景: { id, custom } }
+   - 选择结果保存在 localStorage('navBgScene')；
+     「跟随系统」保存 'auto'，实际场景随系统外观变化
+   - 每套动态背景拥有各自的预设配色，并可自定义颜色；
+     状态保存在 localStorage('navBgLabPalettes')
    ============================================================ */
 (function initNavBackground() {
     'use strict';
 
     var STORAGE_KEY = 'navBgScene';
-    var PALETTE_KEY = 'navBgPalettes';
+    var PALETTE_KEY = 'navBgLabPalettes';
     var IMAGE_KEY = 'navBgImage';
     var IMAGE_POS_KEY = 'navBgImagePos';
     var IMAGE_ZOOM_MIN = 1;
     var IMAGE_ZOOM_MAX = 4;
     var IMAGE_ZOOM_SPEED = 0.0018;
-    var SCENES = ['none', 'dark', 'aurora', 'silk', 'fog', 'ripple', 'moon', 'latent', 'latentsoft', 'image'];
-    var WEBGL_SCENES = ['aurora', 'silk', 'fog', 'ripple', 'moon', 'latent', 'latentsoft'];
+    var QUICK_LAB_SCENES = ['aurora', 'silk', 'fog', 'moon', 'latent'];
     var HEX_RE = /^#[0-9a-f]{6}$/i;
 
-    /* 每个动态背景各自拥有一组专属预设色系（原通用色系已废弃）：
-       fields   可调颜色项（label 显示在取色器旁，title 为完整含义）
-       defaults 该背景「默认」观感及自定义起始色
-       presets  该背景的预设列表，colors 顺序与 fields 一一对应；
-                「默认」不带 colors，表示使用背景自带配色 */
-    var SCENE_PALETTES = {
-        aurora: {
-            name: '极光',
-            fields: [
-                { label: '主', title: '光带主色' },
-                { label: '辅', title: '副光带色' },
-                { label: '芯', title: '光芯高光' }
-            ],
-            defaults: ['#24f298', '#6ad6d9', '#c9ffe7'],
-            presets: [
-                { id: 'default', name: '默认', hint: '极光绿 · 背景自带配色' },
-                { id: 'violet', name: '紫罗兰', hint: '紫雾 / 玫粉 / 浅紫芯', colors: ['#8f6bff', '#e060c4', '#f3dcff'] },
-                { id: 'glacier', name: '冰川', hint: '冰蓝 / 靛蓝 / 雪白芯', colors: ['#38c8ff', '#4d7dff', '#dff4ff'] },
-                { id: 'ember', name: '琥珀', hint: '金橙 / 珊瑚 / 暖白芯', colors: ['#ffb02e', '#ff5e7a', '#fff0c9'] },
-                { id: 'crimson', name: '绯霞', hint: '绯红 / 玫紫 / 粉白芯', colors: ['#ff4d6d', '#c04be0', '#ffe0ee'] },
-                { id: 'ink', name: '墨灰', hint: '深灰 / 银灰 / 雾白芯', colors: ['#b8b8b8', '#7a7a7a', '#f2f2f2'] }
-            ]
-        },
-        silk: {
-            name: '丝绸',
-            fields: [
-                { label: '主', title: '主绸带色' },
-                { label: '辅', title: '辅绸带色' },
-                { label: '亮', title: '亮绸带高光' }
-            ],
-            defaults: ['#e2a33b', '#e879a5', '#f6e7c1'],
-            presets: [
-                { id: 'default', name: '默认', hint: '琥珀金 / 玫粉 / 奶白 · 背景自带配色' },
-                { id: 'sea', name: '海盐', hint: '海蓝 / 青碧 / 暖白', colors: ['#1e63c8', '#2fc4b2', '#fff3d6'] },
-                { id: 'wisteria', name: '紫藤', hint: '藤紫 / 蜜橘 / 亮白', colors: ['#7b4fd6', '#f2a65a', '#fff0d8'] },
-                { id: 'crimson', name: '绯红', hint: '绯红 / 青绿 / 暖白', colors: ['#c9364e', '#2f9ea6', '#ffe8dc'] },
-                { id: 'jade', name: '翡冷翠', hint: '祖母绿 / 兰紫 / 淡紫白', colors: ['#129a6e', '#b05ad6', '#f4e8ff'] },
-                { id: 'graphite', name: '石墨', hint: '石墨蓝 / 琥珀黄 / 雾白', colors: ['#3d4a5e', '#e0a050', '#eef3f9'] }
-            ]
-        },
-        fog: {
-            name: '烟雾',
-            fields: [
-                { label: '雾', title: '雾色' },
-                { label: '底', title: '深底色' }
-            ],
-            defaults: ['#626eb8', '#111a4d'],
-            presets: [
-                { id: 'default', name: '默认', hint: '靛紫雾 / 深蓝底 · 背景自带配色' },
-                { id: 'ocean', name: '深海', hint: '青蓝雾 / 墨海底', colors: ['#2f9ab8', '#071a33'] },
-                { id: 'dusk', name: '暮霞', hint: '玫红雾 / 暗酒红底', colors: ['#e0667a', '#3a1024'] },
-                { id: 'pine', name: '松林', hint: '松绿雾 / 深林底', colors: ['#5fc48f', '#0d2b1f'] },
-                { id: 'violet', name: '紫夜', hint: '藤紫雾 / 暗紫底', colors: ['#a97be0', '#1e0f3a'] },
-                { id: 'amber', name: '黄沙', hint: '琥珀雾 / 暗褐底', colors: ['#d9a441', '#2b1c08'] }
-            ]
-        },
-        ripple: {
-            name: '波纹',
-            fields: [
-                { label: '水', title: '水色' },
-                { label: '底', title: '深水底色' },
-                { label: '光', title: '焦散高光' }
-            ],
-            defaults: ['#2a92a0', '#1d7b8f', '#f0fcff'],
-            presets: [
-                { id: 'default', name: '默认', hint: '碧波 / 深青 / 水光 · 背景自带配色' },
-                { id: 'abyss', name: '深海', hint: '雾蓝 / 深海蓝 / 冷白', colors: ['#2f6f9e', '#123a5e', '#d7e6f2'] },
-                { id: 'coral', name: '珊瑚', hint: '豆沙红 / 暗梅 / 暖白', colors: ['#c97874', '#6e3f4a', '#f6e3da'] },
-                { id: 'amethyst', name: '紫晶', hint: '灰紫 / 暗紫 / 淡紫白', colors: ['#7d6aad', '#3a335e', '#ebe4f5'] },
-                { id: 'emerald', name: '翡翠', hint: '青瓷绿 / 墨绿 / 薄荷白', colors: ['#3f9a84', '#1f554c', '#dcf0e6'] },
-                { id: 'amber', name: '琥珀', hint: '焦糖 / 深棕 / 米白', colors: ['#c99a5a', '#6a4a2a', '#f5ead6'] }
-            ]
-        },
-        moon: {
-            name: '月夜',
-            fields: [
-                { label: '月', title: '月色光晕' },
-                { label: '夜', title: '夜空底色' },
-                { label: '辉', title: '月面与星辉' }
-            ],
-            defaults: ['#4070e6', '#070d1c', '#d4e0ff'],
-            presets: [
-                { id: 'default', name: '默认', hint: '月蓝 / 深蓝夜 / 星辉白 · 背景自带配色' },
-                { id: 'blood', name: '血月', hint: '血红月 / 暗红夜 / 暖白辉', colors: ['#d94646', '#12060a', '#ffd2c2'] },
-                { id: 'gold', name: '金月', hint: '金月 / 靛黑夜 / 暖金辉', colors: ['#e0a63a', '#0e0a18', '#ffe7b0'] },
-                { id: 'silver', name: '银月', hint: '银月 / 墨黑夜 / 冷白辉', colors: ['#c9d2e0', '#0c0f14', '#f2f5fa'] },
-                { id: 'teal', name: '青月', hint: '青月 / 墨青夜 / 青色辉', colors: ['#2fd0b0', '#061418', '#d6fff2'] },
-                { id: 'purple', name: '紫月', hint: '紫月 / 暗紫夜 / 淡紫辉', colors: ['#a06ae8', '#0d0820', '#f0dcff'] }
-            ]
-        },
-        latent: {
-            name: '隐现',
-            fields: [
-                { label: '主', title: '主网格色' },
-                { label: '底', title: '底色' },
-                { label: '亮', title: '亮色' }
-            ],
-            defaults: ['#6d5dfc', '#2846d8', '#f59e0b'],
-            presets: [
-                { id: 'default', name: '默认', hint: '紫蓝 / 宝蓝 / 琥珀 · 背景自带配色' },
-                { id: 'neon', name: '霓虹', hint: '荧光粉 / 电光紫 / 霓虹青', colors: ['#ff4fa3', '#5a2bd8', '#22e6ff'] },
-                { id: 'lava', name: '熔岩', hint: '熔岩橙 / 暗红 / 亮黄', colors: ['#ff7a2f', '#8a1f1f', '#ffe066'] },
-                { id: 'aurora', name: '极光', hint: '极光绿 / 深青 / 黄绿', colors: ['#2ee6a6', '#0e6b8a', '#c6ff8a'] },
-                { id: 'ice', name: '冰晶', hint: '冰蓝 / 深蓝 / 雪白', colors: ['#6ec8ff', '#1a3f8a', '#eaf6ff'] },
-                { id: 'gold', name: '墨金', hint: '暗金 / 墨黑 / 亮金', colors: ['#c9a24a', '#1c1a18', '#ffe9b0'] }
-            ]
-        }
+    /* 「更多」列表里的符号：与主面板背景选项保持同一套视觉语言 */
+    var SCENE_ICONS = {
+        aurora: 'fa-rainbow',
+        nebula: 'fa-star',
+        moon: 'fa-cloud-moon',
+        lava: 'fa-fire',
+        ocean: 'fa-water',
+        ripple: 'fa-droplet',
+        silk: 'fa-feather-pointed',
+        fog: 'fa-smog',
+        bokeh: 'fa-wand-magic-sparkles',
+        kaleido: 'fa-gem',
+        ink: 'fa-brush',
+        latent: 'fa-braille',
+        latentsoft: 'fa-wind',
+        papercut: 'fa-fan',
+        contour: 'fa-mountain',
+        opart: 'fa-yin-yang',
+        field: 'fa-magnet',
+        halftone: 'fa-circle-dot',
+        plexus: 'fa-network-wired',
+        blackhole: 'fa-compact-disc',
+        giants: 'fa-globe',
+        lunar: 'fa-moon',
+        bluemarble: 'fa-earth-americas'
     };
 
-    /* 隐现·柔：与隐现共用配色与预设，仅去掉马赛克像素光带，改为柔和光带 */
-    SCENE_PALETTES.latentsoft = {
-        name: '隐现·柔',
-        fields: SCENE_PALETTES.latent.fields,
-        defaults: SCENE_PALETTES.latent.defaults.slice(),
-        presets: SCENE_PALETTES.latent.presets
-    };
+    var ELEMENT_VARS = [
+        '--primary-color', '--primary-light', '--primary-gradient', '--ring',
+        '--title-gradient', '--accent-shadow', '--accent-shadow-strong',
+        '--accent-soft', '--accent-soft-strong'
+    ];
 
     function ready(fn) {
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
         else fn();
+    }
+
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+    function esc(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     ready(function () {
@@ -161,6 +88,7 @@
         var customInputsEl = document.getElementById('bgCustomInputs');
         var paletteInputs = [];
         var paletteInputsScene = null;
+        var paletteChipsScene = null;
 
         var imageLayer = document.getElementById('bgImage');
         var imagePanel = document.getElementById('bgImagePanel');
@@ -171,106 +99,177 @@
         var imageClear = document.getElementById('bgImageClear');
         var imageInput = document.getElementById('bgImageInput');
 
-        var current = 'none';
-        var paletteStates = loadPalettes();
-        var imageData = readStoredImage();
-        var imageStored = readStoredImageState();
-        var imagePos = { x: imageStored.x, y: imageStored.y };
-        var imageZoom = imageStored.zoom;
-        var imageNatural = { w: 0, h: 0 };
-        loadImageNatural(imageData);
+        var moreOption = document.getElementById('bgMoreOption');
+        var moreCurrentEl = document.getElementById('bgMoreCurrent');
 
-        function isWebGLScene(name) {
-            return WEBGL_SCENES.indexOf(name) >= 0;
+        /* 「更多」抽屉 */
+        var drawerOverlay = document.getElementById('bgDrawerOverlay');
+        var drawer = document.getElementById('bgDrawer');
+        var drawerClose = document.getElementById('bgDrawerClose');
+        var drawerDone = document.getElementById('bgDrawerDone');
+        var drawerList = document.getElementById('bgDrawerList');
+        var drawerCountEl = document.getElementById('bgDrawerCount');
+        var previewCanvas = document.getElementById('bgDrawerPreview');
+        var previewIndexEl = document.getElementById('bgPreviewIndex');
+        var previewNameEl = document.getElementById('bgPreviewName');
+        var previewEnEl = document.getElementById('bgPreviewEn');
+        var previewDescEl = document.getElementById('bgPreviewDesc');
+        var previewTagsEl = document.getElementById('bgPreviewTags');
+        var previewSwatchesEl = document.getElementById('bgPreviewSwatches');
+
+        /* ---------- 场景数据 ---------- */
+        var labScenes = (window.RMLabBG && window.RMLabBG.scenes) ? window.RMLabBG.scenes.slice() : [];
+        var labById = {};
+        var labIndexById = {};
+        labScenes.forEach(function (sc, idx) {
+            labById[sc.id] = sc;
+            labIndexById[sc.id] = idx;
+        });
+        if (drawerCountEl) drawerCountEl.textContent = String(labScenes.length);
+
+        var renderer = null;
+        if (labScenes.length && window.RMLabBG && window.RMLabBG.isSupported()) {
+            try { renderer = window.RMLabBG.create(canvas, { fps: 30 }); } catch (e) { renderer = null; }
+        }
+        var previewRenderer = null;
+        var previewRendererTried = false;
+        var drawerOpen = false;
+        var drawerActiveScene = null;
+        var lastDrawerScene = null;
+
+        var current = 'none';   // 实际应用的场景（auto 已解析为 none / dark）
+        var mode = 'none';      // 用户选中的模式，可包含 'auto'
+
+        var darkMq = null;
+        try { darkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null; } catch (e) { darkMq = null; }
+
+        function systemDark() { return !!(darkMq && darkMq.matches); }
+        function isLabScene(id) { return Object.prototype.hasOwnProperty.call(labById, id); }
+        function isExtraLabScene(id) { return isLabScene(id) && QUICK_LAB_SCENES.indexOf(id) < 0; }
+        function isHex(value) { return HEX_RE.test(String(value || '')); }
+
+        function normalizeMode(value) {
+            var v = String(value || '');
+            if (v === 'auto' || v === 'none' || v === 'dark' || v === 'image') return v;
+            if (isLabScene(v)) return v;
+            return 'none';
         }
 
-        function isHex(value) {
-            return HEX_RE.test(String(value || ''));
+        function resolveActual(m) {
+            if (m === 'auto') return systemDark() ? 'dark' : 'none';
+            return m;
         }
 
-        function sceneConfig(kind) {
-            return Object.prototype.hasOwnProperty.call(SCENE_PALETTES, kind) ? SCENE_PALETTES[kind] : null;
-        }
-
-        function findPreset(cfg, id) {
-            if (!cfg || !id) return null;
-            for (var i = 0; i < cfg.presets.length; i++) {
-                if (cfg.presets[i].id === id) return cfg.presets[i];
-            }
-            return null;
-        }
-
-        function normalizeSceneColors(kind, list) {
-            var cfg = sceneConfig(kind);
-            if (!cfg) return [];
+        /* ---------- 配色状态 ---------- */
+        function normalizeColors(sceneId, list) {
+            var scene = labById[sceneId];
+            if (!scene || !scene.colors) return [];
+            var base = (scene.palettes && scene.palettes[0] && scene.palettes[0].colors) || [];
             var out = [];
-            for (var i = 0; i < cfg.fields.length; i++) {
+            for (var i = 0; i < scene.colors.length; i++) {
                 var v = list && isHex(list[i]) ? String(list[i]).toLowerCase() : '';
-                if (!isHex(v)) v = isHex(cfg.defaults[i]) ? cfg.defaults[i] : '#808080';
-                out.push(v.toLowerCase());
+                if (!isHex(v)) v = isHex(base[i]) ? String(base[i]).toLowerCase() : '#808080';
+                out.push(v);
             }
             return out;
         }
 
-        function loadPalettes() {
+        function defaultPaletteState(sceneId) {
+            var scene = labById[sceneId];
+            var base = (scene && scene.palettes && scene.palettes[0] && scene.palettes[0].colors) || [];
+            return { index: 0, useCustom: false, custom: normalizeColors(sceneId, base) };
+        }
+
+        function loadPaletteStates() {
             var out = {};
-            WEBGL_SCENES.forEach(function (kind) {
-                out[kind] = { id: 'default', custom: SCENE_PALETTES[kind].defaults.slice() };
-            });
+            labScenes.forEach(function (sc) { out[sc.id] = defaultPaletteState(sc.id); });
             try {
                 var raw = JSON.parse(localStorage.getItem(PALETTE_KEY));
                 if (raw && typeof raw === 'object') {
-                    WEBGL_SCENES.forEach(function (kind) {
-                        var saved = raw[kind];
-                        if (!saved || typeof saved !== 'object') return;
-                        var cfg = SCENE_PALETTES[kind];
-                        var id = 'default';
-                        /* 仅接受当前背景的预设 / 自定义；旧通用色系等无效记录回落到默认 */
-                        if (saved.id === 'custom') id = 'custom';
-                        else if (findPreset(cfg, saved.id)) id = saved.id;
-                        out[kind] = { id: id, custom: normalizeSceneColors(kind, saved.custom) };
+                    labScenes.forEach(function (sc) {
+                        var saved = raw[sc.id];
+                        if (saved == null) return;
+                        var st = out[sc.id];
+                        if (typeof saved === 'number') {
+                            st.index = clampInt(saved, 0, Math.max(0, (sc.palettes || []).length - 1));
+                            return;
+                        }
+                        if (typeof saved === 'object') {
+                            st.index = clampInt(saved.index, 0, Math.max(0, (sc.palettes || []).length - 1));
+                            st.useCustom = !!saved.useCustom;
+                            st.custom = normalizeColors(sc.id, saved.custom);
+                        }
                     });
                 }
             } catch (e) { /* ignore */ }
             return out;
         }
 
-        function savePalettes() {
+        var paletteStates = loadPaletteStates();
+
+        function savePaletteStates() {
             try { localStorage.setItem(PALETTE_KEY, JSON.stringify(paletteStates)); } catch (e) { /* ignore */ }
         }
 
-        /* 传给 RMShaderBG 的场景配色数组；null 表示使用背景自带配色。
-           可显式指定场景（切换场景时 current 尚未更新，需要按新场景取色） */
-        function activePaletteTheme(kind) {
-            if (kind == null) kind = current;
-            if (!isWebGLScene(kind)) return null;
-            var cfg = sceneConfig(kind), st = paletteStates[kind];
-            if (!cfg || !st) return null;
-            if (st.id === 'default') return null;
-            if (st.id === 'custom') return normalizeSceneColors(kind, st.custom);
-            var preset = findPreset(cfg, st.id);
-            return preset && preset.colors ? preset.colors.slice() : null;
+        function clampInt(v, min, max) {
+            var n = parseInt(v, 10);
+            if (!isFinite(n)) n = min;
+            return Math.min(max, Math.max(min, n));
         }
 
-        /* 面板中当前应展示的颜色（用于同步取色器） */
-        function displayedColors(kind) {
-            var cfg = sceneConfig(kind), st = paletteStates[kind];
-            if (!cfg || !st) return [];
-            if (st.id === 'custom') return normalizeSceneColors(kind, st.custom);
-            var preset = findPreset(cfg, st.id) || findPreset(cfg, 'default');
-            if (preset && preset.colors) return preset.colors.slice();
-            return cfg.defaults.slice();
+        function scenePalette(sceneId) {
+            var scene = labById[sceneId];
+            if (!scene || !scene.palettes || !scene.palettes.length) {
+                return { name: '', colors: [], accent: (scene && scene.accent) || '#8fd8ff', light: !!(scene && scene.light) };
+            }
+            var st = paletteStates[sceneId];
+            var idx = clampInt(st ? st.index : 0, 0, scene.palettes.length - 1);
+            return scene.palettes[idx];
         }
 
-        /* ---------- 配色联动页面元素配色 ----------
-           选中预设 / 自定义色系时，用当前场景的 [主, 辅, 高光] 推导页面强调色变量
-           并写回 body（覆盖当前场景自带配色）；「默认」或非动态背景时移除覆盖。 */
-        var ELEMENT_VARS = [
-            '--primary-color', '--primary-light', '--primary-gradient', '--ring',
-            '--title-gradient', '--accent-shadow', '--accent-shadow-strong',
-            '--accent-soft', '--accent-soft-strong'
-        ];
+        function paletteMeta(sceneId) {
+            var scene = labById[sceneId];
+            var p = scenePalette(sceneId);
+            return {
+                accent: p.accent || (scene && scene.accent) || '#8fd8ff',
+                light: typeof p.light === 'boolean' ? p.light : !!(scene && scene.light)
+            };
+        }
 
+        function activeColors(sceneId) {
+            var scene = labById[sceneId];
+            if (!scene) return [];
+            var st = paletteStates[sceneId];
+            if (st && st.useCustom) return normalizeColors(sceneId, st.custom);
+            var p = scenePalette(sceneId);
+            return p.colors ? p.colors.slice() : normalizeColors(sceneId, []);
+        }
+
+        function displayedColors(sceneId) {
+            var scene = labById[sceneId];
+            if (!scene) return [];
+            var st = paletteStates[sceneId];
+            if (st && st.useCustom) return normalizeColors(sceneId, st.custom);
+            var p = scenePalette(sceneId);
+            return p.colors ? p.colors.slice() : normalizeColors(sceneId, []);
+        }
+
+        /* 取一组配色里最适合做色卡的 3 个颜色（保证亮度与饱和度） */
+        function pickSwatches(colors, fallback) {
+            var scored = (colors || []).map(function (hex, i) {
+                var rgb = hexToRgb(hex);
+                var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
+                var score = hsv[2] * (0.3 + hsv[1]) - (hsv[2] < 0.2 ? 0.7 : 0);
+                return { hex: hex, i: i, score: score };
+            });
+            scored.sort(function (a, b) { return b.score - a.score; });
+            var top = scored.slice(0, 3).sort(function (a, b) { return a.i - b.i; });
+            var out = top.map(function (it) { return it.hex; });
+            while (out.length < 3) out.push(fallback || '#ffffff');
+            return out;
+        }
+
+        /* ---------- 颜色工具 ---------- */
         function clampNum(value, min, max) {
             return Math.min(max, Math.max(min, value));
         }
@@ -285,14 +284,15 @@
             ];
         }
 
-        function mixHex(a, b, t) {
-            var ra = hexToRgb(a), rb = hexToRgb(b);
-            var out = '#';
-            for (var i = 0; i < 3; i++) {
-                var n = clampNum(Math.round(ra[i] + (rb[i] - ra[i]) * t), 0, 255);
-                out += (n < 16 ? '0' : '') + n.toString(16);
+        function rgbToHsv(r, g, b) {
+            var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
+            var s = mx > 0 ? d / mx : 0;
+            if (d > 0) {
+                if (mx === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+                else if (mx === g) h = ((b - r) / d + 2) * 60;
+                else h = ((r - g) / d + 4) * 60;
             }
-            return out;
+            return [h, s, mx];
         }
 
         function rgbToHsl(r, g, b) {
@@ -335,8 +335,6 @@
             return rgbToHsl(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
         }
 
-        /* 按目标明度区间调整颜色；低彩度色（黑白灰 / 象牙等）同步收窄饱和度，
-           避免灰度色被明度提升后偏色或渐变发白 */
         function tuneColor(hex, minL, maxL, maxS, lowMaxL, lowMinL) {
             var hsl = hexToHsl(hex);
             var chroma = (hsl[1] / 100) * (1 - Math.abs(2 * (hsl[2] / 100) - 1));
@@ -352,25 +350,19 @@
             return 'rgba(' + rgb[0] + ', ' + rgb[1] + ', ' + rgb[2] + ', ' + alpha + ')';
         }
 
-        /* 仅调整明度 / 饱和度（保持色相），用于从主色派生出轻微渐变 */
         function shiftLight(hex, dL, dS) {
             var hsl = hexToHsl(hex);
             return hslToHex(hsl[0], clampNum(hsl[1] + (dS || 0), 0, 100), clampNum(hsl[2] + (dL || 0), 0, 100));
         }
 
-        function buildElementVars(colors) {
-            /* 页面元素统一只由主色（colors[0]）派生，不再混入辅色 / 高光色，
-               避免同一界面出现多种色相显得花哨 */
-            var main = colors[0];
-            /* 渐变底（logo / 搜索按钮 / 激活标签 / 激活引擎项）：主色明度轻微变化 */
+        /* 由强调色派生页面元素配色（按钮渐变 / 标题渐变 / 阴影 / 浅底） */
+        function buildElementVars(main) {
             var g0 = tuneColor(main, 44, 56, 58, 52, 36);
             var gTop = shiftLight(g0, 5, -2);
             var gEnd = shiftLight(g0, -6, 0);
-            /* 强调文字 / 图标（深色玻璃上可读）：主色提亮 */
             var primary = tuneColor(main, 72, 88, 70);
             var primaryLight = tuneColor(main, 84, 94, 68);
             var soft = tuneColor(main, 64, 78, 70);
-            /* 标题渐变：主色提亮后的轻微明度渐变 */
             var titleB = tuneColor(main, 82, 92, 58);
             var titleA = shiftLight(titleB, -4, 2);
             var titleC = shiftLight(titleB, 4, -8);
@@ -391,123 +383,341 @@
             ELEMENT_VARS.forEach(function (name) {
                 body.style.removeProperty(name);
             });
+            body.classList.remove('light-scene');
         }
 
-        function applyElementTheme() {
+        function applyElementTheme(sceneId) {
             clearElementTheme();
-            if (!isWebGLScene(current)) return;
-            var colors = activePaletteTheme();
-            if (!colors || !colors.length) return;
-            var vars = buildElementVars(colors);
+            if (!isLabScene(sceneId)) return;
+            var meta = paletteMeta(sceneId);
+            body.classList.toggle('light-scene', !!meta.light);
+            var vars = buildElementVars(meta.accent);
             ELEMENT_VARS.forEach(function (name) {
                 if (vars[name]) body.style.setProperty(name, vars[name]);
             });
         }
 
-        function supportsWebGL() {
-            return !!(window.RMShaderBG && window.RMShaderBG.isSupported());
-        }
-
+        /* ---------- 面板选项同步 ---------- */
         function syncOptions() {
+            var extra = isExtraLabScene(mode);
+            var activeKey = mode === 'auto' ? 'auto' : (extra ? 'more' : mode);
             options.forEach(function (btn) {
-                var active = btn.getAttribute('data-scene') === current;
+                var key = btn.getAttribute('data-scene');
+                var active = key === activeKey;
                 btn.classList.toggle('active', active);
-                btn.setAttribute('aria-checked', active ? 'true' : 'false');
+                if (btn.getAttribute('role') === 'menuitemradio') {
+                    btn.setAttribute('aria-checked', active ? 'true' : 'false');
+                }
             });
+            if (moreOption) {
+                moreOption.classList.toggle('has-current', extra);
+                moreOption.title = extra ? ('当前：' + labById[mode].name + ' · 点击浏览全部背景') : '浏览全部背景效果';
+            }
+            if (moreCurrentEl) moreCurrentEl.textContent = extra ? labById[mode].name : '';
+            var autoOption = options.filter(function (btn) { return btn.getAttribute('data-scene') === 'auto'; })[0];
+            if (autoOption) {
+                autoOption.title = mode === 'auto'
+                    ? '跟随系统外观（当前系统：' + (systemDark() ? '深色' : '浅色') + '）'
+                    : '跟随系统，自动切换浅色 / 深色';
+            }
             toggle.classList.toggle('has-scene', current !== 'none');
-            syncPaletteUI();
         }
 
         /* ---------- 预设色系与自定义取色 ---------- */
-        var paletteChipsScene = null;
+        function colorLabels(scene) {
+            if (scene.id === 'latent' || scene.id === 'latentsoft') {
+                return ['底', '暗', '带', '色1', '色2', '色3', '色4', '色5', '色6'].slice(0, scene.colors.length);
+            }
+            var map = {
+                uDeep: '底', uBg: '底', uBack: '暗', uFront: '带', uFog: '雾',
+                uA: '主', uB: '辅', uC: '亮', uD: '次',
+                uC1: '主', uC2: '辅', uC3: '亮', uC4: '高光'
+            };
+            return scene.colors.map(function (name, i) {
+                return map[name] || ('色' + (i + 1));
+            });
+        }
 
-        function buildPresetChips(kind) {
+        function buildPresetChips(kind, scene) {
             paletteChipsScene = kind;
             if (!palettePresetsEl) return;
             palettePresetsEl.innerHTML = '';
-            var cfg = sceneConfig(kind);
-            if (!cfg) return;
-            cfg.presets.forEach(function (preset) {
+            (scene.palettes || []).forEach(function (preset, idx) {
                 var btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'bg-palette-chip';
-                btn.dataset.palette = preset.id;
-                btn.title = preset.hint || preset.name;
+                btn.dataset.palette = String(idx);
+                btn.title = preset.name + (preset.light ? ' · 浅色画面' : '');
                 btn.setAttribute('role', 'menuitemradio');
                 btn.setAttribute('aria-checked', 'false');
-                btn.innerHTML = '<span class="bg-chip-dots' + (preset.colors ? '' : ' auto') + '" aria-hidden="true"></span>'
-                    + '<span class="bg-chip-name">' + preset.name + '</span>'
+                var sw = pickSwatches(preset.colors, preset.accent);
+                btn.innerHTML = '<span class="bg-chip-dots" aria-hidden="true">'
+                    + sw.map(function (c) { return '<i style="background:' + esc(c) + '"></i>'; }).join('')
+                    + '</span><span class="bg-chip-name">' + esc(preset.name) + '</span>'
                     + '<i class="fas fa-check bg-chip-check"></i>';
                 btn.addEventListener('click', function () {
-                    if (!isWebGLScene(current)) return;
-                    var ck = current, ccfg = sceneConfig(ck), cst = paletteStates[ck];
-                    if (!ccfg || !cst) return;
-                    var chosen = findPreset(ccfg, preset.id);
-                    if (!chosen) return;
-                    cst.id = chosen.id;
-                    /* 选中预设时让自定义取色器以该色系为起点，继续微调更顺手 */
-                    cst.custom = chosen.colors ? chosen.colors.slice() : ccfg.defaults.slice();
-                    savePalettes();
-                    applyPalette();
+                    if (current !== kind) return;
+                    var st = paletteStates[kind];
+                    if (!st) return;
+                    st.index = idx;
+                    st.useCustom = false;
+                    st.custom = normalizeColors(kind, preset.colors);
+                    savePaletteStates();
+                    applyColorsToEngine();
+                    applyElementTheme(kind);
                     syncPaletteUI();
                 });
                 palettePresetsEl.appendChild(btn);
             });
         }
 
-        function buildCustomInputs(kind) {
+        function buildCustomInputs(kind, scene) {
             paletteInputs = [];
             paletteInputsScene = kind;
             if (!customInputsEl) return;
-            var cfg = sceneConfig(kind);
             customInputsEl.innerHTML = '';
-            if (!cfg) return;
-            cfg.fields.forEach(function (field, index) {
-                var label = document.createElement('label');
-                label.className = 'bg-color-field';
-                label.title = field.title;
-                var labelText = document.createElement('span');
-                labelText.textContent = field.label;
-                var input = document.createElement('input');
-                input.type = 'color';
-                input.id = 'paletteColor' + index;
-                input.setAttribute('aria-label', field.title);
-                input.addEventListener('input', function () {
-                    var value = String(input.value || '').toLowerCase();
-                    if (!isHex(value)) return;
-                    var st = paletteStates[kind];
-                    if (!st) return;
-                    var custom = normalizeSceneColors(kind, st.custom);
-                    custom[index] = value;
-                    st.custom = custom;
-                    st.id = 'custom';
-                    savePalettes();
-                    applyPalette();
-                    syncPaletteUI(input);
-                });
-                label.appendChild(labelText);
-                label.appendChild(input);
-                customInputsEl.appendChild(label);
-                paletteInputs.push(input);
-            });
+            var labels = colorLabels(scene);
+            var colors = displayedColors(kind);
+            for (var i = 0; i < scene.colors.length; i++) {
+                (function (index) {
+                    var label = document.createElement('label');
+                    label.className = 'bg-color-field';
+                    label.title = '自定义' + labels[index] + '色';
+                    var labelText = document.createElement('span');
+                    labelText.textContent = labels[index];
+                    var input = document.createElement('input');
+                    input.type = 'color';
+                    input.id = 'paletteColor' + index;
+                    input.value = colors[index] || '#808080';
+                    input.setAttribute('aria-label', '自定义' + labels[index] + '色');
+                    input.addEventListener('input', function () {
+                        var value = String(input.value || '').toLowerCase();
+                        if (!isHex(value)) return;
+                        var st = paletteStates[kind];
+                        if (!st) return;
+                        var custom = normalizeColors(kind, st.custom);
+                        custom[index] = value;
+                        st.custom = custom;
+                        st.useCustom = true;
+                        savePaletteStates();
+                        applyColorsToEngine();
+                        applyElementTheme(kind);
+                        syncPaletteUI(input);
+                    });
+                    label.appendChild(labelText);
+                    label.appendChild(input);
+                    customInputsEl.appendChild(label);
+                    paletteInputs.push(input);
+                })(i);
+            }
         }
 
         if (paletteCustomEl) {
             paletteCustomEl.title = '自定义当前背景的配色';
             paletteCustomEl.addEventListener('click', function (e) {
-                if (e.target.closest('input')) return;
-                if (!isWebGLScene(current)) return;
+                if (e.target.closest && e.target.closest('input')) return;
+                if (!isLabScene(current)) return;
                 var st = paletteStates[current];
-                if (!st || st.id === 'custom') return;
+                if (!st || st.useCustom) return;
                 st.custom = displayedColors(current).slice();
-                st.id = 'custom';
-                savePalettes();
-                applyPalette();
+                st.useCustom = true;
+                savePaletteStates();
+                applyColorsToEngine();
+                applyElementTheme(current);
                 syncPaletteUI();
             });
         }
 
-        /* ---------- 自定义图片背景 ---------- */
+        function applyColorsToEngine() {
+            if (!renderer || !isLabScene(current)) return;
+            try { renderer.setColors(activeColors(current)); } catch (e) { /* ignore */ }
+        }
+
+        function syncPaletteUI(skipInput) {
+            var imageActive = current === 'image';
+            if (imagePanel) imagePanel.classList.toggle('show', imageActive);
+            if (imageLayer) imageLayer.classList.toggle('show', imageActive);
+            panel.classList.toggle('has-image', imageActive);
+            syncImageUI();
+            if (!paletteBox) return;
+            var lab = isLabScene(current);
+            paletteBox.classList.toggle('show', lab);
+            panel.classList.toggle('has-palette', lab);
+            if (!lab) return;
+            var scene = labById[current];
+            var st = paletteStates[current];
+            if (!scene || !st) return;
+            if (paletteInputsScene !== current) buildCustomInputs(current, scene);
+            if (paletteChipsScene !== current) buildPresetChips(current, scene);
+            if (paletteNoteEl) paletteNoteEl.textContent = scene.name + ' · ' + (scene.palettes || []).length + ' 套配色';
+            if (palettePresetsEl) {
+                Array.prototype.forEach.call(palettePresetsEl.children, function (btn) {
+                    var idx = parseInt(btn.dataset.palette, 10);
+                    var active = !st.useCustom && st.index === idx;
+                    btn.classList.toggle('active', active);
+                    btn.setAttribute('aria-checked', active ? 'true' : 'false');
+                });
+            }
+            var colors = displayedColors(current);
+            paletteInputs.forEach(function (input, index) {
+                if (!input || input === skipInput) return;
+                if (colors[index] && input.value.toLowerCase() !== colors[index]) {
+                    input.value = colors[index];
+                }
+            });
+            if (paletteCustomEl) {
+                paletteCustomEl.classList.toggle('active', !!st.useCustom);
+            }
+        }
+
+        /* ---------- 「更多」抽屉与预览 ---------- */
+        function buildDrawerList() {
+            if (!drawerList) return;
+            drawerList.innerHTML = '';
+            labScenes.forEach(function (scene) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'bg-card';
+                btn.dataset.scene = scene.id;
+                btn.setAttribute('role', 'option');
+                btn.setAttribute('aria-selected', 'false');
+                btn.title = scene.desc || scene.name;
+                var icon = SCENE_ICONS[scene.id] || 'fa-circle-half-stroke';
+                btn.innerHTML = '<span class="bg-card-symbol" aria-hidden="true"><i class="fas ' + icon + '"></i></span>'
+                    + '<span class="bg-card-meta">'
+                    + '<span class="bg-card-name">' + esc(scene.name) + '</span>'
+                    + '<span class="bg-card-en">' + esc(scene.en || '') + '</span>'
+                    + '</span>'
+                    + '<i class="fas fa-check bg-card-check" aria-hidden="true"></i>';
+                btn.addEventListener('mouseenter', function () { previewScene(scene.id); });
+                btn.addEventListener('focus', function () { previewScene(scene.id); });
+                btn.addEventListener('click', function () {
+                    applyMode(scene.id, true);
+                    previewScene(scene.id);
+                    markDrawerActive();
+                    if (typeof window.showToast === 'function') window.showToast('已切换背景「' + scene.name + '」', 'success');
+                });
+                drawerList.appendChild(btn);
+            });
+        }
+
+        function ensurePreviewRenderer() {
+            if (previewRenderer || previewRendererTried || !previewCanvas) return;
+            previewRendererTried = true;
+            if (!window.RMLabBG || !window.RMLabBG.isSupported()) return;
+            try { previewRenderer = window.RMLabBG.create(previewCanvas, { preview: true, fps: 24 }); } catch (e) { previewRenderer = null; }
+        }
+
+        function updatePreviewInfo(scene) {
+            var idx = labIndexById[scene.id];
+            if (previewIndexEl) previewIndexEl.textContent = pad2(idx + 1) + ' / ' + pad2(labScenes.length);
+            if (previewNameEl) previewNameEl.textContent = scene.name;
+            if (previewEnEl) previewEnEl.textContent = scene.en || '';
+            if (previewDescEl) previewDescEl.textContent = scene.desc || '';
+            if (previewTagsEl) {
+                previewTagsEl.innerHTML = (scene.tags || []).map(function (t) {
+                    return '<span class="bg-preview-tag">' + esc(t) + '</span>';
+                }).join('');
+            }
+            if (previewSwatchesEl) {
+                var st = paletteStates[scene.id];
+                var colors = activeColors(scene.id);
+                var meta = paletteMeta(scene.id);
+                var sw = pickSwatches(colors, meta.accent);
+                previewSwatchesEl.innerHTML = sw.map(function (c) {
+                    return '<i style="background:' + esc(c) + '"></i>';
+                }).join('');
+                if (st && st.useCustom) previewSwatchesEl.classList.add('custom');
+                else previewSwatchesEl.classList.remove('custom');
+            }
+            if (previewCanvas) previewCanvas.style.setProperty('--preview-accent', paletteMeta(scene.id).accent);
+        }
+
+        function previewScene(sceneId) {
+            var scene = labById[sceneId];
+            if (!scene) return;
+            drawerActiveScene = sceneId;
+            lastDrawerScene = sceneId;
+            updatePreviewInfo(scene);
+            if (drawerList) {
+                Array.prototype.forEach.call(drawerList.children, function (card) {
+                    card.classList.toggle('previewing', card.dataset.scene === sceneId);
+                });
+            }
+            ensurePreviewRenderer();
+            if (previewRenderer) {
+                try { previewRenderer.start(sceneId, activeColors(sceneId)); } catch (e) { /* ignore */ }
+            }
+        }
+
+        function markDrawerActive() {
+            if (!drawerList) return;
+            var activeId = isLabScene(mode) ? mode : '';
+            Array.prototype.forEach.call(drawerList.children, function (card) {
+                var active = card.dataset.scene === activeId;
+                card.classList.toggle('active', active);
+                card.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+        }
+
+        function openDrawer() {
+            if (drawerOpen || !drawerOverlay) return;
+            drawerOpen = true;
+            setPanelOpen(false);
+            if (drawerList && !drawerList.children.length) buildDrawerList();
+            var target = isLabScene(mode) ? mode : (lastDrawerScene || (labScenes[0] && labScenes[0].id));
+            drawerOverlay.classList.add('show');
+            drawerOverlay.setAttribute('aria-hidden', 'false');
+            body.classList.add('bg-drawer-open');
+            markDrawerActive();
+            if (target) {
+                requestAnimationFrame(function () {
+                    if (!drawerOpen) return;
+                    previewScene(target);
+                    if (previewRenderer) {
+                        try { previewRenderer.resize(); } catch (e) { /* ignore */ }
+                    }
+                });
+            }
+            setTimeout(function () {
+                if (drawerOpen && drawerClose) {
+                    try { drawerClose.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+                }
+            }, 80);
+        }
+
+        function closeDrawer() {
+            if (!drawerOpen) return;
+            drawerOpen = false;
+            drawerOverlay.classList.remove('show');
+            drawerOverlay.setAttribute('aria-hidden', 'true');
+            body.classList.remove('bg-drawer-open');
+            if (previewRenderer) {
+                try { previewRenderer.stop(); } catch (e) { /* ignore */ }
+            }
+            if (drawerList) {
+                Array.prototype.forEach.call(drawerList.children, function (card) {
+                    card.classList.remove('previewing');
+                });
+            }
+        }
+
+        if (drawerOverlay) {
+            drawerOverlay.addEventListener('click', function (e) {
+                if (e.target === drawerOverlay) closeDrawer();
+            });
+        }
+        if (drawerClose) drawerClose.addEventListener('click', closeDrawer);
+        if (drawerDone) drawerDone.addEventListener('click', closeDrawer);
+
+        /* ---------- 自定义图片背景（保持原有逻辑） ---------- */
+        var imageData = readStoredImage();
+        var imageStored = readStoredImageState();
+        var imagePos = { x: imageStored.x, y: imageStored.y };
+        var imageZoom = imageStored.zoom;
+        var imageNatural = { w: 0, h: 0 };
+        loadImageNatural(imageData);
+
         function readStoredImage() {
             try {
                 var data = localStorage.getItem(IMAGE_KEY);
@@ -518,6 +728,10 @@
 
         function clampImageZoom(value) {
             return Math.round(clampNum(value, IMAGE_ZOOM_MIN, IMAGE_ZOOM_MAX) * 10000) / 10000;
+        }
+
+        function clampImagePos(value) {
+            return clampNum(Math.round(value * 10) / 10, 0, 100);
         }
 
         function readStoredImageState() {
@@ -531,12 +745,6 @@
             return { x: 50, y: 50, zoom: IMAGE_ZOOM_MIN };
         }
 
-        /* 取景位置以百分比表示（对应 background-position），50/50 为居中；
-           裁取范围由 imageZoom 控制（1 = 铺满视图，最大 4 倍） */
-        function clampImagePos(value) {
-            return clampNum(Math.round(value * 10) / 10, 0, 100);
-        }
-
         function storeImagePos() {
             try {
                 localStorage.setItem(IMAGE_POS_KEY, JSON.stringify({ x: imagePos.x, y: imagePos.y, zoom: imageZoom }));
@@ -547,7 +755,6 @@
             if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
         }
 
-        /* 按「铺满视图」的尺寸乘以缩放倍数设置背景大小，background-position 百分比语义保持不变 */
         function applyImageSize(el, cw, ch) {
             if (!el) return;
             var nw = imageNatural.w, nh = imageNatural.h;
@@ -594,7 +801,6 @@
             return dy;
         }
 
-        /* 滚轮缩放裁取范围：向上滚放大（裁取范围变小），向下滚缩小，最小 1 倍铺满 */
         function zoomImageBy(deltaY) {
             if (!imageData || !deltaY) return;
             var next = clampImageZoom(imageZoom * Math.exp(-deltaY * IMAGE_ZOOM_SPEED));
@@ -617,7 +823,6 @@
             probe.src = data;
         }
 
-        /* 预览框保持与当前网页视口相同的宽高比，拖动预览和拖动整页取景比例一致 */
         function syncPreviewSize() {
             if (!imagePreview) return;
             if (!imageData || !imagePreview.parentElement) {
@@ -656,8 +861,8 @@
                     imagePreview.style.removeProperty('background-image');
                     imagePreview.classList.remove('has-image');
                 }
-                imagePreview.title = imageData ? '拖动调整位置，滚轮缩放裁取大小，方向键微调' : '点击选择图片';
-                imagePreview.setAttribute('aria-label', imageData ? '拖动调整背景图显示位置，滚轮缩放裁取大小，方向键微调' : '点击选择图片');
+                imagePreview.title = imageData ? '拖动调整位置，滚轮缩放截取大小，方向键微调' : '点击选择图片';
+                imagePreview.setAttribute('aria-label', imageData ? '拖动调整背景图显示位置，滚轮缩放截取大小，方向键微调' : '点击选择图片');
             }
             if (imageClear) imageClear.disabled = !imageData;
             syncPreviewSize();
@@ -685,26 +890,25 @@
             return true;
         }
 
-        /* 压缩为最长边 1920 的 JPEG，控制在 localStorage 容量内 */
         function encodeImageFile(img) {
             var w = img.naturalWidth || img.width;
             var h = img.naturalHeight || img.height;
             if (!w || !h) throw new Error('empty image');
             var scale = Math.min(1, 1920 / Math.max(w, h));
             var quality = 0.86;
-            var canvas = document.createElement('canvas');
-            var ctx = canvas.getContext('2d');
+            var c = document.createElement('canvas');
+            var ctx = c.getContext('2d');
             if (!ctx) throw new Error('no canvas context');
             var data = '';
             for (var i = 0; i < 6; i++) {
                 var cw = Math.max(1, Math.round(w * scale));
                 var ch = Math.max(1, Math.round(h * scale));
-                if (canvas.width !== cw) canvas.width = cw;
-                if (canvas.height !== ch) canvas.height = ch;
+                if (c.width !== cw) c.width = cw;
+                if (c.height !== ch) c.height = ch;
                 ctx.fillStyle = '#0b1020';
                 ctx.fillRect(0, 0, cw, ch);
                 ctx.drawImage(img, 0, 0, cw, ch);
-                data = canvas.toDataURL('image/jpeg', quality);
+                data = c.toDataURL('image/jpeg', quality);
                 if (data.length <= 2600000) break;
                 scale *= 0.8;
                 quality = Math.max(0.6, quality - 0.05);
@@ -733,7 +937,6 @@
                         toastMsg('处理图片失败', 'error');
                         return;
                     }
-                    /* 更换新图片时取景回到居中并恢复 1 倍铺满 */
                     imagePos = { x: 50, y: 50 };
                     imageZoom = IMAGE_ZOOM_MIN;
                     try { localStorage.removeItem(IMAGE_POS_KEY); } catch (e) { /* ignore */ }
@@ -749,9 +952,7 @@
         }
 
         if (imagePick) imagePick.addEventListener('click', pickImage);
-        /* ---------- 拖动取景 ----------
-           预览框保持与网页视口相同宽高比；预览内拖动按预览溢出量换算，
-           页面背景处拖动按视口溢出量换算，两处都 1:1 跟手 */
+
         function previewOverflow() {
             var rect = imagePreview.getBoundingClientRect();
             var cw = rect.width || 1, ch = rect.height || 1;
@@ -771,7 +972,7 @@
 
         var IMAGE_PAN_EXCLUDE = 'a, button, input, textarea, select, option, label, summary, ' +
             '[contenteditable="true"], [role="button"], [role="menuitem"], [role="menuitemradio"], ' +
-            '.bg-picker, .search-bar, .engine-menu, .search-suggestions, .suggestion-item, ' +
+            '.bg-picker, .bg-drawer, .bg-drawer-overlay, .search-bar, .engine-menu, .search-suggestions, .suggestion-item, ' +
             '.website-card, .quick-site, .work-card, .custom-site, .tab, .category-tabs, ' +
             '.browse-toggle, .hero-brand, .directory, .context-menu, .modal, .modal-overlay, .add-modal, .toast';
 
@@ -786,7 +987,6 @@
             imagePreview.addEventListener('pointerdown', function (e) {
                 if (!imageData) return;
                 if (e.button != null && e.button !== 0) return;
-                /* 点击预览即聚焦，拖动后可直接用方向键微调 */
                 try { imagePreview.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
                 imageDrag = {
                     id: e.pointerId,
@@ -830,7 +1030,6 @@
                     pickImage();
                 }
             });
-            /* 预览框内滚轮直接缩放裁取范围（阻止面板/页面滚动） */
             imagePreview.addEventListener('wheel', function (e) {
                 if (!imageData) return;
                 var dy = normalizeWheelDelta(e);
@@ -840,7 +1039,6 @@
             }, { passive: false });
         }
 
-        /* 页面背景处直接拖动取景：只响应非交互区域，4px 内视为普通点击 */
         var pagePan = null;
 
         document.addEventListener('pointerdown', function (e) {
@@ -902,7 +1100,6 @@
         document.addEventListener('pointerup', endPagePan);
         document.addEventListener('pointercancel', endPagePan);
 
-        /* 方向键微调：面板打开、预览聚焦或刚拖动过背景时生效 */
         document.addEventListener('keydown', function (e) {
             if (current !== 'image' || !imageData) return;
             if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -922,8 +1119,6 @@
             if (handled) e.preventDefault();
         });
 
-        /* 页面空白处滚轮缩放：与方向键一致，面板打开、预览聚焦或刚拖动/缩放过背景时生效，
-           卡片、搜索框等交互区域仍保持正常滚动 */
         document.addEventListener('wheel', function (e) {
             if (current !== 'image' || !imageData) return;
             var t = e.target;
@@ -959,136 +1154,82 @@
             });
         }
 
-        function syncPaletteUI(skipInput) {
-            var imageActive = current === 'image';
-            if (imagePanel) imagePanel.classList.toggle('show', imageActive);
-            if (imageLayer) imageLayer.classList.toggle('show', imageActive);
-            panel.classList.toggle('has-image', imageActive);
-            syncImageUI();
-            if (!paletteBox) return;
-            var webgl = isWebGLScene(current);
-            paletteBox.classList.toggle('show', webgl);
-            panel.classList.toggle('has-palette', webgl);
-            if (!webgl) return;
-            var cfg = sceneConfig(current), st = paletteStates[current];
-            if (!cfg || !st) return;
-            if (paletteInputsScene !== current) buildCustomInputs(current);
-            if (paletteChipsScene !== current) buildPresetChips(current);
-            if (paletteNoteEl) paletteNoteEl.textContent = cfg.name + ' · ' + cfg.fields.length + ' 色可调';
-            if (palettePresetsEl) {
-                Array.prototype.forEach.call(palettePresetsEl.children, function (btn) {
-                    var id = btn.dataset.palette;
-                    var active = st.id === id;
-                    btn.classList.toggle('active', active);
-                    btn.setAttribute('aria-checked', active ? 'true' : 'false');
-                    var dots = btn.querySelector('.bg-chip-dots');
-                    if (!dots) return;
-                    var preset = findPreset(cfg, id);
-                    var colors = preset && preset.colors;
-                    if (!colors) {
-                        dots.className = 'bg-chip-dots auto';
-                        dots.innerHTML = '';
-                    } else {
-                        dots.className = 'bg-chip-dots';
-                        dots.innerHTML = colors.map(function (c) {
-                            return '<i style="background:' + c + '"></i>';
-                        }).join('');
-                    }
-                });
-            }
-            var colors = displayedColors(current);
-            paletteInputs.forEach(function (input, index) {
-                if (!input || input === skipInput) return;
-                if (colors[index] && input.value.toLowerCase() !== colors[index]) {
-                    input.value = colors[index];
-                }
-            });
-            if (paletteCustomEl) {
-                paletteCustomEl.classList.toggle('active', st.id === 'custom');
-            }
-        }
-
-        function applyPalette() {
-            applyElementTheme();
-            if (!isWebGLScene(current) || !window.RMShaderBG) return;
-            try { window.RMShaderBG.setPalette(activePaletteTheme()); } catch (e) { /* ignore */ }
-        }
-
-        function stopScene() {
-            if (window.RMShaderBG) {
-                try { window.RMShaderBG.stop(); } catch (e) { /* ignore */ }
-            }
-            canvas.style.display = 'none';
-            if (imageLayer) imageLayer.classList.remove('show');
-            body.classList.remove('has-scene');
-            body.removeAttribute('data-scene');
-        }
-
-        function syncTheme(name) {
-            var dark = name === 'dark' || name === 'image' || isWebGLScene(name);
+        /* ---------- 应用场景 ---------- */
+        function syncTheme() {
+            var dark = current === 'dark' || current === 'image' || isLabScene(current);
             body.classList.toggle('dark-mode', dark);
             try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) { /* ignore */ }
         }
 
-        function finishApply(name, persist) {
-            current = name;
-            syncTheme(name);
-            syncOptions();
-            applyElementTheme();
-            if (persist) {
-                try { localStorage.setItem(STORAGE_KEY, current); } catch (e) { /* ignore */ }
+        function applyResolved(name) {
+            if (isLabScene(name)) {
+                if (!renderer) return false;
+                /* 先显示画布再启动，保证引擎能读取到真实的视口尺寸 */
+                canvas.style.display = 'block';
+                var ok = false;
+                try { ok = renderer.start(name, activeColors(name)); } catch (e) { ok = false; }
+                if (!ok) {
+                    canvas.style.display = 'none';
+                    return false;
+                }
+                if (imageLayer) imageLayer.classList.remove('show');
+                body.classList.add('has-scene');
+                body.setAttribute('data-scene', name);
+            } else if (name === 'image') {
+                if (renderer) { try { renderer.stop(); } catch (e) { /* ignore */ } }
+                canvas.style.display = 'none';
+                if (imageLayer) imageLayer.classList.add('show');
+                body.classList.remove('has-scene');
+                body.setAttribute('data-scene', 'image');
+            } else {
+                if (renderer) { try { renderer.stop(); } catch (e) { /* ignore */ } }
+                canvas.style.display = 'none';
+                if (imageLayer) imageLayer.classList.remove('show');
+                body.classList.remove('has-scene');
+                body.removeAttribute('data-scene');
             }
+            current = name;
+            applyElementTheme(name);
+            return true;
         }
 
-        function applyScene(name, persist) {
-            name = SCENES.indexOf(name) >= 0 ? name : 'none';
+        function storeMode() {
+            try { localStorage.setItem(STORAGE_KEY, mode); } catch (e) { /* ignore */ }
+        }
 
-            if (name === 'none' || name === 'dark') {
-                stopScene();
-                finishApply(name, persist);
-                return;
-            }
-
-            if (name === 'image') {
-                stopScene();
-                if (imageLayer) imageLayer.classList.add('show');
-                body.setAttribute('data-scene', 'image');
-                finishApply(name, persist);
-                return;
-            }
-
-            if (!supportsWebGL()) {
-                var fallback = current === 'dark' ? 'dark' : 'none';
-                stopScene();
-                finishApply(fallback, false);
-                if (typeof window.showToast === 'function') {
-                    window.showToast('当前浏览器不支持 WebGL 背景，已恢复原背景', 'warning');
+        function applyMode(next, persist) {
+            next = normalizeMode(next);
+            var actual = resolveActual(next);
+            if (actual === current) {
+                mode = next;
+            } else {
+                var ok = applyResolved(actual);
+                if (ok) {
+                    mode = next;
+                } else {
+                    /* WebGL 不可用或初始化失败：回落到浅色 / 深色 */
+                    var fb;
+                    if (next === 'auto') fb = systemDark() ? 'dark' : 'none';
+                    else fb = (body.classList.contains('dark-mode') || current === 'dark' || current === 'image' || isLabScene(current)) ? 'dark' : 'none';
+                    mode = fb;
+                    applyResolved(fb);
+                    if (typeof window.showToast === 'function') {
+                        window.showToast(
+                            next === 'auto' ? ('无法读取系统外观，已切换为' + (fb === 'dark' ? '深色' : '浅色'))
+                                : ('当前环境无法显示该 WebGL 背景，已切换为' + (fb === 'dark' ? '深色' : '浅色')),
+                            'warning'
+                        );
+                    }
                 }
-                return;
             }
-
-            canvas.style.display = 'block';
-            var ok = false;
-            try { ok = window.RMShaderBG.start(canvas, name, activePaletteTheme(name)); } catch (e) { ok = false; }
-
-            if (!ok) {
-                var fallbackFail = current === 'dark' ? 'dark' : 'none';
-                stopScene();
-                finishApply(fallbackFail, false);
-                if (typeof window.showToast === 'function') {
-                    window.showToast('该背景初始化失败，已恢复原背景', 'warning');
-                }
-                return;
-            }
-
-            body.classList.add('has-scene');
-            body.setAttribute('data-scene', name);
-            finishApply(name, persist);
+            syncTheme();
+            syncOptions();
+            syncPaletteUI();
+            markDrawerActive();
+            if (persist) storeMode();
         }
 
         /* ---------- 面板开合 ---------- */
-        /* 按钮固定在视口右上角，面板右缘用 CSS（--action-size / --action-gap）
-           对齐页面右内边距，无需脚本测量 */
         function setPanelOpen(open) {
             panel.classList.toggle('show', open);
             toggle.classList.toggle('open', open);
@@ -1110,8 +1251,11 @@
         options.forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var scene = btn.getAttribute('data-scene');
-                applyScene(scene, true);
-                /* 首次选择自定义图片时保持面板打开，方便直接选择图片 */
+                if (scene === 'more') {
+                    openDrawer();
+                    return;
+                }
+                applyMode(scene, true);
                 setPanelOpen(scene === 'image' && !imageData);
             });
         });
@@ -1123,24 +1267,38 @@
         });
 
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && panel.classList.contains('show')) {
-                setPanelOpen(false);
+            if (e.key !== 'Escape') return;
+            if (drawerOpen) {
+                closeDrawer();
+                return;
             }
+            if (panel.classList.contains('show')) setPanelOpen(false);
         });
 
+        /* 系统外观变化：仅「跟随系统」模式下实时切换 */
+        function onSystemThemeChange() {
+            if (mode === 'auto') applyMode('auto', false);
+            else syncOptions();
+        }
+        if (darkMq) {
+            if (darkMq.addEventListener) darkMq.addEventListener('change', onSystemThemeChange);
+            else if (darkMq.addListener) darkMq.addListener(onSystemThemeChange);
+        }
+
         /* ---------- 窗口尺寸变化 ---------- */
+        var resizeTimer = null;
         window.addEventListener('resize', function () {
             syncPreviewSize();
             applyImagePos();
-        });
-
-        var resizeTimer = null;
-        window.addEventListener('resize', function () {
-            if (!isWebGLScene(current) || !window.RMShaderBG) return;
             clearTimeout(resizeTimer);
             resizeTimer = setTimeout(function () {
-                try { window.RMShaderBG.resize(); } catch (e) { /* ignore */ }
-            }, 120);
+                if (renderer && isLabScene(current)) {
+                    try { renderer.resize(); } catch (e) { /* ignore */ }
+                }
+                if (previewRenderer && drawerOpen) {
+                    try { previewRenderer.resize(); } catch (e) { /* ignore */ }
+                }
+            }, 100);
         });
 
         /* ---------- 初始场景 ---------- */
@@ -1149,6 +1307,19 @@
             saved = localStorage.getItem(STORAGE_KEY);
             if (!saved) saved = localStorage.getItem('theme') === 'dark' ? 'dark' : 'none';
         } catch (e) { saved = 'none'; }
-        applyScene(saved, false);
+
+        var initMode = normalizeMode(saved);
+        var initActual = resolveActual(initMode);
+        if (applyResolved(initActual)) {
+            mode = initMode;
+        } else {
+            var fbInit = systemDark() ? 'dark' : 'none';
+            mode = fbInit;
+            applyResolved(fbInit);
+        }
+        syncTheme();
+        syncOptions();
+        syncPaletteUI();
+        markDrawerActive();
     });
 })();

@@ -24,13 +24,18 @@
                         <div class="bg-panel-scenes">
                             <div class="bg-panel-title">背景效果</div>
                             <div class="bg-options" id="bgOptions">
+                            <button type="button" class="bg-option" data-scene="auto" role="menuitemradio">
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-circle-half-stroke"></i></span>
+                                <span class="bg-name">跟随系统</span>
+                                <i class="fas fa-check bg-check"></i>
+                            </button>
                             <button type="button" class="bg-option" data-scene="none" role="menuitemradio">
                                 <span class="bg-symbol" aria-hidden="true"><i class="fas fa-sun"></i></span>
                                 <span class="bg-name">浅色</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
                             <button type="button" class="bg-option" data-scene="dark" role="menuitemradio">
-                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-circle-half-stroke"></i></span>
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-moon"></i></span>
                                 <span class="bg-name">深色</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
@@ -49,13 +54,8 @@
                                 <span class="bg-name">烟雾</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
-                            <button type="button" class="bg-option" data-scene="ripple" role="menuitemradio">
-                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-water"></i></span>
-                                <span class="bg-name">波纹</span>
-                                <i class="fas fa-check bg-check"></i>
-                            </button>
                             <button type="button" class="bg-option" data-scene="moon" role="menuitemradio">
-                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-moon"></i></span>
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-cloud-moon"></i></span>
                                 <span class="bg-name">月夜</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
@@ -64,15 +64,16 @@
                                 <span class="bg-name">隐现</span>
                                 <i class="fas fa-check bg-check"></i>
                             </button>
-                            <button type="button" class="bg-option" data-scene="latentsoft" role="menuitemradio">
-                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-wind"></i></span>
-                                <span class="bg-name">朦胧</span>
-                                <i class="fas fa-check bg-check"></i>
-                            </button>
                             <button type="button" class="bg-option" data-scene="image" role="menuitemradio">
                                 <span class="bg-symbol" aria-hidden="true"><i class="fas fa-image"></i></span>
                                 <span class="bg-name">自定义图片</span>
                                 <i class="fas fa-check bg-check"></i>
+                            </button>
+                            <button type="button" class="bg-option bg-option-more" data-scene="more" id="bgMoreOption" role="menuitem" aria-haspopup="dialog">
+                                <span class="bg-symbol" aria-hidden="true"><i class="fas fa-layer-group"></i></span>
+                                <span class="bg-name">更多</span>
+                                <span class="bg-more-current" id="bgMoreCurrent" aria-hidden="true"></span>
+                                <i class="fas fa-chevron-right bg-more-arrow" aria-hidden="true"></i>
                             </button>
                             </div>
                         </div>
@@ -291,8 +292,56 @@
 
     <div class="toast" id="toast"></div>
 
+    <div class="bg-drawer-overlay" id="bgDrawerOverlay" aria-hidden="true">
+        <aside class="bg-drawer" id="bgDrawer" role="dialog" aria-modal="true" aria-labelledby="bgDrawerTitle">
+            <header class="bg-drawer-head">
+                <div class="bg-drawer-heading">
+                    <span class="bg-drawer-kicker"><i class="fas fa-swatchbook" aria-hidden="true"></i> BG-LAB · <span id="bgDrawerCount">23</span> 套 WebGL 背景</span>
+                    <h2 id="bgDrawerTitle">更多背景效果</h2>
+                </div>
+                <button type="button" class="bg-drawer-close" id="bgDrawerClose" title="关闭" aria-label="关闭">
+                    <i class="fas fa-xmark"></i>
+                </button>
+            </header>
+
+            <section class="bg-drawer-stage" aria-label="效果预览">
+                <canvas id="bgDrawerPreview" aria-hidden="true"></canvas>
+                <div class="bg-preview-scrim" aria-hidden="true"></div>
+                <div class="bg-preview-top">
+                    <span class="bg-preview-index" id="bgPreviewIndex">01 / 23</span>
+                    <span class="bg-preview-swatches" id="bgPreviewSwatches" aria-hidden="true"></span>
+                </div>
+                <div class="bg-preview-bottom">
+                    <div class="bg-preview-title">
+                        <span id="bgPreviewName">极光</span>
+                        <em id="bgPreviewEn">AURORA</em>
+                    </div>
+                    <p class="bg-preview-desc" id="bgPreviewDesc"></p>
+                    <div class="bg-preview-tags" id="bgPreviewTags"></div>
+                </div>
+            </section>
+
+            <div class="bg-drawer-list-head">
+                <span>全部效果</span>
+                <span class="bg-drawer-hint">悬停预览 · 点选即应用</span>
+            </div>
+            <div class="bg-drawer-list" id="bgDrawerList" role="listbox" aria-label="全部背景效果"></div>
+
+            <footer class="bg-drawer-foot">
+                <span class="bg-drawer-foot-tip"><i class="fas fa-circle-info"></i> 选中后可在主面板继续切换配色</span>
+                <button type="button" class="bg-drawer-done" id="bgDrawerDone">
+                    <i class="fas fa-check"></i> 完成
+                </button>
+            </footer>
+        </aside>
+    </div>
+
     <script src="app.js"></script>
-    <script src="webgl-bg.js"></script>
+    <script src="bg-lab/moon-texture.js"></script>
+    <script src="bg-lab/planet-textures.js"></script>
+    <script src="bg-lab/astro-textures.js"></script>
+    <script src="bg-lab/scenes.js"></script>
+    <script src="bg-lab-engine.js"></script>
     <script src="bg.js"></script>
 </body>
 </html>
