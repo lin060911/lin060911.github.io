@@ -143,7 +143,6 @@ const originalWebsites = [
 
     // 购物
     { id:"taobao", name:"淘宝/天猫", url:"https://www.taobao.com", category:"购物", icon:"", image:"./images/logos/taobao.svg", color:"#ffffff", iconColor:"#ffffff", desc:"网络购物平台" },
-    { id:"jd", name:"京东", url:"https://www.jd.com", category:"购物", icon:"", image:"./images/logos/jd.webp", color:"#f7407c", iconColor:"#ffffff", desc:"综合购物网站" },
 
     // 学习
     { id:"icourse163", name:"中国大学MOOC", url:"https://www.icourse163.org", category:"学习", icon:"", image:"./images/logos/icourse163.webp", color:"#ffffff", iconColor:"#ffffff", desc:"名校在线课程" },
@@ -155,7 +154,6 @@ const originalWebsites = [
 
     // 生活
     { id:"ctrip", name:"携程", url:"https://www.ctrip.com", category:"生活", icon:"", image:"./images/logos/ctrip.webp", color:"#1f78eb", iconColor:"#ffffff", desc:"机票酒店与旅行预订" },
-    { id:"meituan", name:"美团", url:"https://www.meituan.com", category:"生活", icon:"", image:"./images/logos/meituan.webp", color:"#ffe41f", iconColor:"#ffffff", desc:"外卖团购与本地生活" },
     { id:"weather", name:"中国天气网", url:"https://www.weather.com.cn", category:"生活", icon:"", image:"./images/logos/weather.webp", color:"#ffffff", iconColor:"#ffffff", desc:"全国天气预报与气象预警" },
 
     // 开发
@@ -178,6 +176,7 @@ const originalWebsites = [
     { id:"color-master", name:"色彩大师", url:"https://lin060911.github.io/color/", category:"游戏", icon:"", image:"./images/color.webp", color:"#ffffff", iconColor:"#ffffff", desc:"色差辨别挑战", personal: true },
     { id:"danyu", name:"弹雨漫步", url:"https://lin060911.github.io/NS/", category:"游戏", icon:"", image:"./images/ns.webp", color:"#2d2f47", iconColor:"#ffffff", desc:"轻量化肉鸽弹幕射击", personal: true },
     { id:"tsense", name:"时间感测试", url:"https://lin060911.github.io/tSense/", category:"游戏", icon:"fas fa-clock", image:"", color:"#3f87e0", iconColor:"#ffffff", desc:"人体内在时钟校准", personal: true },
+    { id:"bg-lab", name:"Bg-Lab", url:"https://l1nzy.cn/bg/", category:"工具", icon:"", image:"./images/bg.webp", color:"#0b0e17", iconColor:"#ffffff", desc:"WebGL 动态背景图鉴", personal: true },
 
 ];
 
