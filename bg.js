@@ -141,6 +141,10 @@
         var scriptPromises = {};
         var texturePromises = {};
         var textureStates = {};
+        var previewTextureMap = null;
+        var previewTexturePromise = null;
+        var previewTextureState = 'idle'; // idle | loading | ready | error
+        var previewSceneVariants = {};
         var applyToken = 0;
         var renderer = null;
         var previewRenderer = null;
@@ -176,6 +180,7 @@
             giants: ['bg-lab/planet-textures.js'],
             bluemarble: ['bg-lab/astro-textures.js']
         };
+        var PREVIEW_TEXTURE_SCRIPT = 'bg-lab/texture-previews.js';
         /* 仅用于提示文案：贴图包体积（gzip 前的大致体积） */
         var TEXTURE_SIZES = {
             lunar: '约 280 KB',
@@ -256,6 +261,60 @@
             });
             texturePromises[sceneId] = p;
             return p;
+        }
+
+        /* 悬停预览用的压缩贴图：只有月相 / 巨行星 / 蓝星需要，
+           首次打开「更多」抽屉时随背景场景一起加载，体积远小于高清贴图。 */
+        function ensurePreviewTextures() {
+            if (previewTextureMap) return Promise.resolve(true);
+            if (previewTexturePromise) return previewTexturePromise;
+            previewTextureState = 'loading';
+            previewTexturePromise = loadScript(PREVIEW_TEXTURE_SCRIPT).then(function () {
+                var map = window.RMLabTexturePreviews;
+                if (!map || typeof map !== 'object') throw new Error('preview textures missing');
+                previewTextureMap = map;
+                previewTextureState = 'ready';
+                return true;
+            }).catch(function (err) {
+                previewTextureState = 'error';
+                previewTexturePromise = null;
+                /* 校验失败时 loadScript 的缓存仍可能残留，清掉后下次打开抽屉可重试 */
+                delete scriptPromises[PREVIEW_TEXTURE_SCRIPT];
+                try { console.warn('[bg] 压缩预览贴图加载失败：' + (err && err.message ? err.message : err)); } catch (e) { /* ignore */ }
+                return false;
+            }).then(function (ok) {
+                /* 当前停在贴图场景上：拿到压缩贴图后立刻替换占位，或更新失败提示 */
+                if (drawerOpen && drawerActiveScene && isTextureScene(drawerActiveScene)) previewScene(drawerActiveScene);
+                return ok;
+            });
+            return previewTexturePromise;
+        }
+
+        /* 为预览实例构建独立的场景副本：只替换贴图字段，着色器 / 配色 / step 仍共用原定义。
+           这样主背景始终持有高清贴图，不被预览的低清贴图覆盖。 */
+        function previewVariantFor(sceneId) {
+            if (!previewTextureMap) return null;
+            var base = labById[sceneId];
+            var preview = previewTextureMap[sceneId];
+            if (!base || !preview) return null;
+            if (previewSceneVariants[sceneId]) return previewSceneVariants[sceneId];
+            var variant = {};
+            var key;
+            for (key in base) {
+                if (Object.prototype.hasOwnProperty.call(base, key)) variant[key] = base[key];
+            }
+            if (preview.textureSrc) variant.textureSrc = preview.textureSrc;
+            if (preview.textures) {
+                variant.textures = {};
+                for (key in base.textures || {}) {
+                    if (Object.prototype.hasOwnProperty.call(base.textures, key)) variant.textures[key] = base.textures[key] || '';
+                }
+                for (key in preview.textures) {
+                    if (Object.prototype.hasOwnProperty.call(preview.textures, key) && preview.textures[key]) variant.textures[key] = preview.textures[key];
+                }
+            }
+            previewSceneVariants[sceneId] = variant;
+            return variant;
         }
 
         function ensureLabReady() {
@@ -716,7 +775,7 @@
                 btn.dataset.scene = scene.id;
                 btn.setAttribute('role', 'option');
                 btn.setAttribute('aria-selected', 'false');
-                btn.title = (scene.desc || scene.name) + (isTextureScene(scene.id) ? '（含真实贴图，点击应用后才下载）' : '');
+                btn.title = (scene.desc || scene.name) + (isTextureScene(scene.id) ? '（悬停显示压缩预览，点击应用时加载高清贴图）' : '');
                 var icon = SCENE_ICONS[scene.id] || 'fa-circle-half-stroke';
                 btn.innerHTML = '<span class="bg-card-symbol" aria-hidden="true"><i class="fas ' + icon + '"></i></span>'
                     + '<span class="bg-card-meta">'
@@ -818,32 +877,54 @@
             if (stageEl) stageEl.style.setProperty('--preview-accent', paletteMeta(scene.id).accent);
         }
 
-        /* 需要贴图的场景在「未加载」时的预览舞台提示：
-           idle → 提示点击后才下载；loading → 下载中；error → 失败可重试 */
+        /* 贴图场景的预览舞台提示：
+           preview（压缩预览）→ loading（点击后下载高清，预览保持播放）→ 成功 / error 可重试 */
         function updateStageNotice(sceneId) {
             if (!noticeEl) return;
-            var scene = labById[sceneId];
-            var state = textureStates[sceneId] === 'loading' ? 'loading' : (textureStates[sceneId] === 'error' ? 'error' : 'idle');
-            var size = TEXTURE_SIZES[sceneId] || '';
+            if (!isTextureScene(sceneId) || texturesReady(sceneId)) {
+                clearStageNotice();
+                return;
+            }
+            var size = (TEXTURE_SIZES[sceneId] || '').replace(/^约\s*/, '');
+            var fullState = textureStates[sceneId];
+            var hasPreview = !!previewVariantFor(sceneId);
+            var state = '';
             var iconClass = 'fas ';
             var title = '';
             var sub = '';
-            if (state === 'loading') {
+            if (fullState === 'loading') {
+                state = 'loading';
                 iconClass += 'fa-circle-notch fa-spin';
-                title = '正在加载真实贴图…';
-                sub = '约 ' + size.replace(/^约\s*/, '') + '，加载完成后自动应用';
-            } else if (state === 'error') {
+                title = '正在加载高清贴图…';
+                sub = '约 ' + size + ' · 加载完成后自动应用';
+            } else if (fullState === 'error') {
+                state = 'error';
                 iconClass += 'fa-triangle-exclamation';
-                title = '贴图加载失败';
-                sub = '请检查网络后重新点击卡片';
+                title = '高清贴图加载失败 · 点击重试';
+                sub = hasPreview ? '已保留压缩预览，可检查网络后重试' : '请检查网络后再次点击卡片重试';
+            } else if (!hasPreview) {
+                if (previewTextureState === 'error') {
+                    state = 'preview-error';
+                    iconClass += 'fa-triangle-exclamation';
+                    title = '压缩预览暂不可用 · 点击加载高清';
+                    sub = '仍可点击卡片加载高清贴图';
+                } else {
+                    state = 'preview-loading';
+                    iconClass += 'fa-circle-notch fa-spin';
+                    title = '正在准备压缩预览…';
+                }
             } else {
-                iconClass += SCENE_ICONS[sceneId] || 'fa-image';
-                title = '点击卡片应用并加载贴图';
-                sub = (scene ? scene.name : '') + ' 使用真实贴图，约 ' + size.replace(/^约\s*/, '') + '，仅在点击后下载';
+                state = 'preview';
+                iconClass += 'fa-wand-magic-sparkles';
+                title = '压缩预览 · 点击加载高清';
+                sub = '高清贴图约 ' + size;
             }
             if (noticeIconEl) noticeIconEl.className = iconClass;
             if (noticeTitleEl) noticeTitleEl.textContent = title;
-            if (noticeSubEl) noticeSubEl.textContent = sub;
+            if (noticeSubEl) {
+                noticeSubEl.textContent = sub;
+                noticeSubEl.hidden = !sub;
+            }
             if (stageEl) stageEl.setAttribute('data-notice', state);
             noticeEl.hidden = false;
         }
@@ -868,12 +949,24 @@
                 });
             }
             ensurePreviewRenderer();
-            /* 需要真实贴图但尚未加载：不触发下载，只显示提示；点选卡片后才加载 */
-            if (isTextureScene(sceneId) && !texturesReady(sceneId)) {
-                if (previewRenderer) {
-                    try { previewRenderer.stop(); } catch (e) { /* ignore */ }
+            if (isTextureScene(sceneId)) {
+                /* 贴图场景一律用压缩副本做实时预览；高清贴图只供主背景使用。
+                   压缩预览加载失败但高清已就绪时，才退回用高清画面做预览。 */
+                var variant = previewVariantFor(sceneId);
+                if (!variant && texturesReady(sceneId)) variant = scene;
+                if (!variant) {
+                    if (previewTextureState === 'idle') ensurePreviewTextures();
+                    if (previewRenderer) {
+                        try { previewRenderer.stop(); } catch (e) { /* ignore */ }
+                    }
+                    if (stageEl) stageEl.classList.add('is-pending');
+                    updateStageNotice(sceneId);
+                    return;
                 }
-                if (stageEl) stageEl.classList.add('is-pending');
+                if (stageEl) stageEl.classList.remove('is-pending');
+                if (previewRenderer) {
+                    try { previewRenderer.startScene(variant, activeColors(sceneId)); } catch (e) { /* ignore */ }
+                }
                 updateStageNotice(sceneId);
                 return;
             }
@@ -914,6 +1007,8 @@
             drawerOverlay.classList.add('show');
             drawerOverlay.setAttribute('aria-hidden', 'false');
             body.classList.add('bg-drawer-open');
+            /* 打开抽屉即并行准备三套压缩预览贴图（约 200 KB），不阻塞场景列表加载 */
+            ensurePreviewTextures();
             setTimeout(function () {
                 if (drawerOpen && token === drawerToken && drawerClose) {
                     try { drawerClose.focus({ preventScroll: true }); } catch (e) { /* ignore */ }

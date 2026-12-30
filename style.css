@@ -4252,7 +4252,8 @@ body.has-scene.light-scene footer {
 }
 
 /* ============================================================
-   背景贴图按需下载：预览舞台提示与卡片加载态
+   贴图场景：压缩预览 → 点击加载高清
+   预览舞台状态提示与卡片加载态
    ============================================================ */
 #bgDrawerPreview {
     transition: opacity 0.25s ease;
@@ -4271,12 +4272,21 @@ body.has-scene.light-scene footer {
 .bg-stage-notice {
     position: absolute;
     top: 36px;
-    left: 12px;
-    right: 12px;
+    left: 50%;
+    transform: translateX(-50%);
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    padding: 5px 12px 5px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 16px;
+    background: rgba(8, 12, 24, 0.60);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    -webkit-backdrop-filter: blur(10px) saturate(1.15);
+    backdrop-filter: blur(10px) saturate(1.15);
     pointer-events: none;
     color: #f3f7ff;
 }
@@ -4306,6 +4316,7 @@ body.has-scene.light-scene footer {
     flex-direction: column;
     gap: 1px;
     min-width: 0;
+    flex: 1 1 auto;
 }
 
 .bg-stage-notice-title {
@@ -4326,7 +4337,12 @@ body.has-scene.light-scene footer {
     text-overflow: ellipsis;
 }
 
-.bg-drawer-stage[data-notice="error"] .bg-stage-notice-icon {
+.bg-stage-notice-sub[hidden] {
+    display: none;
+}
+
+.bg-drawer-stage[data-notice="error"] .bg-stage-notice-icon,
+.bg-drawer-stage[data-notice="preview-error"] .bg-stage-notice-icon {
     color: #ffb27a;
 }
 
@@ -4350,22 +4366,27 @@ body.has-scene.light-scene footer {
     color: var(--primary-color);
 }
 
-@media (max-width: 380px) {
+@media (max-width: 767px) {
     .bg-stage-notice {
         top: 34px;
-        left: 10px;
-        right: 10px;
         gap: 6px;
+        padding: 3px 10px 3px 5px;
     }
 
     .bg-stage-notice-icon {
-        width: 26px;
-        height: 26px;
+        width: 24px;
+        height: 24px;
         font-size: 11px;
     }
 
     .bg-stage-notice-sub {
-        font-size: 9.5px;
+        display: none;
+    }
+}
+
+@media (max-width: 380px) {
+    .bg-stage-notice {
+        max-width: calc(100% - 20px);
     }
 }
 

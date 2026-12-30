@@ -6,6 +6,7 @@
  *     RMLabBG.isSupported()                当前环境是否支持 WebGL
  *     RMLabBG.create(canvas, { fps })      创建独立渲染实例（独立 WebGL 上下文）
  *       instance.start(sceneId, colors)    启动 / 切换场景，colors 为 hex 数组
+ *       instance.startScene(scene, colors) 用独立场景对象启动（抽屉的压缩预览变体）
  *       instance.setColors(colors)         平滑切换当前场景配色
  *       instance.resize()                  尺寸变化后重适配
  *       instance.stop()                    停止渲染
@@ -796,7 +797,12 @@
         /* ---------- 对外接口 ---------- */
 
         function start(sceneId, colors) {
-            var scene = sceneById[sceneId];
+            return startScene(sceneById[sceneId], colors);
+        }
+
+        /* 允许调用方传入独立的场景对象：抽屉预览用低清贴图副本，
+           与主背景共用同一份场景定义而不改动其中的高清贴图字段。 */
+        function startScene(scene, colors) {
             if (!scene) return false;
             try {
                 getProgram(scene);
@@ -860,6 +866,7 @@
 
         return {
             start: start,
+            startScene: startScene,
             stop: stop,
             resize: function () {
                 if (!currentScene) return;
