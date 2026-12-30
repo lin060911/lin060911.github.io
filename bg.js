@@ -57,6 +57,16 @@
         '--accent-soft', '--accent-soft-strong'
     ];
 
+    /* 场景名称（资源尚未按需加载时也能用于选项状态显示） */
+    var LAB_NAMES = {
+        aurora: '极光', nebula: '星云', moon: '月夜', lava: '熔岩', ocean: '深海',
+        ripple: '波纹', silk: '丝绸', fog: '烟雾', bokeh: '浮光', kaleido: '万花筒',
+        ink: '水墨', latent: '隐现·噪点', latentsoft: '隐现·柔光', papercut: '樱',
+        contour: '等高线', opart: '欧普', field: '磁场', halftone: '半调',
+        plexus: '脉络', blackhole: '黑洞', giants: '巨行星', lunar: '月相',
+        bluemarble: '蓝星'
+    };
+
     function ready(fn) {
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
         else fn();
@@ -117,23 +127,18 @@
         var previewTagsEl = document.getElementById('bgPreviewTags');
         var previewSwatchesEl = document.getElementById('bgPreviewSwatches');
 
-        /* ---------- 场景数据 ---------- */
-        var labScenes = (window.RMLabBG && window.RMLabBG.scenes) ? window.RMLabBG.scenes.slice() : [];
+        /* ---------- 场景数据（按需加载，见 ensureLabReady） ---------- */
+        var labScenes = [];
         var labById = {};
         var labIndexById = {};
-        labScenes.forEach(function (sc, idx) {
-            labById[sc.id] = sc;
-            labIndexById[sc.id] = idx;
-        });
-        if (drawerCountEl) drawerCountEl.textContent = String(labScenes.length);
-
+        var labReady = false;
+        var labLoadingPromise = null;
+        var scriptPromises = {};
         var renderer = null;
-        if (labScenes.length && window.RMLabBG && window.RMLabBG.isSupported()) {
-            try { renderer = window.RMLabBG.create(canvas, { fps: 30 }); } catch (e) { renderer = null; }
-        }
         var previewRenderer = null;
         var previewRendererTried = false;
         var drawerOpen = false;
+        var drawerToken = 0;
         var drawerActiveScene = null;
         var lastDrawerScene = null;
 
@@ -145,14 +150,103 @@
 
         function systemDark() { return !!(darkMq && darkMq.matches); }
         function isLabScene(id) { return Object.prototype.hasOwnProperty.call(labById, id); }
-        function isExtraLabScene(id) { return isLabScene(id) && QUICK_LAB_SCENES.indexOf(id) < 0; }
+        function isKnownLabScene(id) { return Object.prototype.hasOwnProperty.call(SCENE_ICONS, id); }
+        function isExtraLabScene(id) { return isKnownLabScene(id) && QUICK_LAB_SCENES.indexOf(id) < 0; }
+        function labName(id) { return (labById[id] && labById[id].name) || LAB_NAMES[id] || id; }
         function isHex(value) { return HEX_RE.test(String(value || '')); }
 
         function normalizeMode(value) {
             var v = String(value || '');
             if (v === 'auto' || v === 'none' || v === 'dark' || v === 'image') return v;
-            if (isLabScene(v)) return v;
+            if (isKnownLabScene(v)) return v;
             return 'none';
+        }
+
+        /* ---------- 按需加载 Bg-Lab 资源 ---------- */
+        var TEXTURE_SCRIPTS = {
+            lunar: ['bg-lab/moon-texture.js'],
+            giants: ['bg-lab/planet-textures.js'],
+            bluemarble: ['bg-lab/astro-textures.js']
+        };
+
+        function loadScript(src) {
+            if (scriptPromises[src]) return scriptPromises[src];
+            scriptPromises[src] = new Promise(function (resolve, reject) {
+                var s = document.createElement('script');
+                s.src = src;
+                s.async = true;
+                s.onload = function () { resolve(true); };
+                s.onerror = function () {
+                    delete scriptPromises[src];
+                    if (s.parentNode) s.parentNode.removeChild(s);
+                    reject(new Error('load failed: ' + src));
+                };
+                document.head.appendChild(s);
+            });
+            return scriptPromises[src];
+        }
+
+        function patchSceneTextures(sceneId) {
+            var scene = labById[sceneId];
+            if (!scene) return;
+            if (sceneId === 'lunar') {
+                if (window.MOON_TEXTURE_SRC) scene.textureSrc = window.MOON_TEXTURE_SRC;
+            } else if (sceneId === 'giants') {
+                if (!scene.textures) scene.textures = {};
+                if (window.SATURN_TEXTURE_SRC) scene.textures.uSaturnTex = window.SATURN_TEXTURE_SRC;
+                if (window.JUPITER_TEXTURE_SRC) scene.textures.uJupiterTex = window.JUPITER_TEXTURE_SRC;
+            } else if (sceneId === 'bluemarble') {
+                if (!scene.textures) scene.textures = {};
+                if (window.EARTH_DAY_TEX_SRC) scene.textures.uEarthDayTex = window.EARTH_DAY_TEX_SRC;
+                if (window.EARTH_NIGHT_TEX_SRC) scene.textures.uEarthNightTex = window.EARTH_NIGHT_TEX_SRC;
+                if (window.EARTH_CLOUDS_TEX_SRC) scene.textures.uEarthCloudsTex = window.EARTH_CLOUDS_TEX_SRC;
+            }
+        }
+
+        /* 只有月相 / 巨行星 / 蓝星需要大体积贴图，用到时才加载对应文件 */
+        function ensureSceneTextures(sceneId) {
+            var files = TEXTURE_SCRIPTS[sceneId];
+            var scene = labById[sceneId];
+            if (!files || !scene) return Promise.resolve(true);
+            if (sceneId === 'lunar' && scene.textureSrc) return Promise.resolve(true);
+            if (sceneId === 'giants' && scene.textures && scene.textures.uSaturnTex) return Promise.resolve(true);
+            if (sceneId === 'bluemarble' && scene.textures && scene.textures.uEarthDayTex) return Promise.resolve(true);
+            return Promise.all(files.map(loadScript)).then(function () {
+                patchSceneTextures(sceneId);
+                return true;
+            }).catch(function () { return false; });
+        }
+
+        function ensureLabReady() {
+            if (labReady) return Promise.resolve(true);
+            if (labLoadingPromise) return labLoadingPromise;
+            labLoadingPromise = loadScript('bg-lab/scenes.js')
+                .then(function () { return loadScript('bg-lab-engine.js'); })
+                .then(function () {
+                    if (!window.RMLabBG || !window.RMLabBG.scenes) throw new Error('RMLabBG missing');
+                    if (!window.RMLabBG.isSupported()) throw new Error('WebGL unsupported');
+                    labScenes = window.RMLabBG.scenes.slice();
+                    labById = {};
+                    labIndexById = {};
+                    labScenes.forEach(function (sc, idx) {
+                        labById[sc.id] = sc;
+                        labIndexById[sc.id] = idx;
+                    });
+                    paletteStates = loadPaletteStates();
+                    if (drawerCountEl) drawerCountEl.textContent = String(labScenes.length);
+                    if (!renderer) {
+                        try { renderer = window.RMLabBG.create(canvas, { fps: 30 }); } catch (e) { renderer = null; }
+                    }
+                    if (!previewRenderer) previewRendererTried = false;
+                    labReady = true;
+                    return true;
+                })
+                .catch(function (err) {
+                    try { console.warn('[bg] 背景资源加载失败：' + (err && err.message ? err.message : err)); } catch (e) { /* ignore */ }
+                    labLoadingPromise = null;
+                    return false;
+                });
+            return labLoadingPromise;
         }
 
         function resolveActual(m) {
@@ -205,7 +299,7 @@
             return out;
         }
 
-        var paletteStates = loadPaletteStates();
+        var paletteStates = {};
 
         function savePaletteStates() {
             try { localStorage.setItem(PALETTE_KEY, JSON.stringify(paletteStates)); } catch (e) { /* ignore */ }
@@ -411,9 +505,9 @@
             });
             if (moreOption) {
                 moreOption.classList.toggle('has-current', extra);
-                moreOption.title = extra ? ('当前：' + labById[mode].name + ' · 点击浏览全部背景') : '浏览全部背景效果';
+                moreOption.title = extra ? ('当前：' + labName(mode) + ' · 点击浏览全部背景') : '浏览全部背景效果';
             }
-            if (moreCurrentEl) moreCurrentEl.textContent = extra ? labById[mode].name : '';
+            if (moreCurrentEl) moreCurrentEl.textContent = extra ? labName(mode) : '';
             var autoOption = options.filter(function (btn) { return btn.getAttribute('data-scene') === 'auto'; })[0];
             if (autoOption) {
                 autoOption.title = mode === 'auto'
@@ -639,6 +733,7 @@
             drawerActiveScene = sceneId;
             lastDrawerScene = sceneId;
             updatePreviewInfo(scene);
+            ensureSceneTextures(sceneId);
             if (drawerList) {
                 Array.prototype.forEach.call(drawerList.children, function (card) {
                     card.classList.toggle('previewing', card.dataset.scene === sceneId);
@@ -652,11 +747,24 @@
 
         function markDrawerActive() {
             if (!drawerList) return;
-            var activeId = isLabScene(mode) ? mode : '';
+            var activeId = isKnownLabScene(mode) ? mode : '';
             Array.prototype.forEach.call(drawerList.children, function (card) {
+                if (!card.dataset || !card.dataset.scene) return;
                 var active = card.dataset.scene === activeId;
                 card.classList.toggle('active', active);
                 card.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+        }
+
+        function startDrawerPreview() {
+            var target = isLabScene(mode) ? mode : (lastDrawerScene || (labScenes[0] && labScenes[0].id));
+            if (!target) return;
+            requestAnimationFrame(function () {
+                if (!drawerOpen) return;
+                previewScene(target);
+                if (previewRenderer) {
+                    try { previewRenderer.resize(); } catch (e) { /* ignore */ }
+                }
             });
         }
 
@@ -664,31 +772,45 @@
             if (drawerOpen || !drawerOverlay) return;
             drawerOpen = true;
             setPanelOpen(false);
-            if (drawerList && !drawerList.children.length) buildDrawerList();
-            var target = isLabScene(mode) ? mode : (lastDrawerScene || (labScenes[0] && labScenes[0].id));
+            var token = ++drawerToken;
             drawerOverlay.classList.add('show');
             drawerOverlay.setAttribute('aria-hidden', 'false');
             body.classList.add('bg-drawer-open');
-            markDrawerActive();
-            if (target) {
-                requestAnimationFrame(function () {
-                    if (!drawerOpen) return;
-                    previewScene(target);
-                    if (previewRenderer) {
-                        try { previewRenderer.resize(); } catch (e) { /* ignore */ }
-                    }
-                });
-            }
             setTimeout(function () {
-                if (drawerOpen && drawerClose) {
+                if (drawerOpen && token === drawerToken && drawerClose) {
                     try { drawerClose.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
                 }
             }, 80);
+
+            if (labReady) {
+                if (drawerList && !drawerList.children.length) buildDrawerList();
+                markDrawerActive();
+                startDrawerPreview();
+                return;
+            }
+
+            /* 首次打开「更多」时才加载 Bg-Lab 场景与引擎 */
+            if (drawerList) {
+                drawerList.innerHTML = '<div class="bg-drawer-loading"><i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i><span>正在准备背景效果…</span></div>';
+            }
+            ensureLabReady().then(function (ok) {
+                if (!drawerOpen || token !== drawerToken) return;
+                if (!ok) {
+                    if (drawerList) {
+                        drawerList.innerHTML = '<div class="bg-drawer-loading is-error"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>背景资源加载失败，请检查网络后重试</span></div>';
+                    }
+                    return;
+                }
+                if (drawerList) buildDrawerList();
+                markDrawerActive();
+                startDrawerPreview();
+            });
         }
 
         function closeDrawer() {
             if (!drawerOpen) return;
             drawerOpen = false;
+            drawerToken++;
             drawerOverlay.classList.remove('show');
             drawerOverlay.setAttribute('aria-hidden', 'true');
             body.classList.remove('bg-drawer-open');
@@ -1164,6 +1286,7 @@
         function applyResolved(name) {
             if (isLabScene(name)) {
                 if (!renderer) return false;
+                ensureSceneTextures(name);
                 /* 先显示画布再启动，保证引擎能读取到真实的视口尺寸 */
                 canvas.style.display = 'block';
                 var ok = false;
@@ -1199,6 +1322,34 @@
 
         function applyMode(next, persist) {
             next = normalizeMode(next);
+
+            /* 动态背景资源尚未加载：先切换选项状态，再按需加载并应用 */
+            if (isKnownLabScene(next) && !labReady) {
+                mode = next;
+                syncOptions();
+                if (persist) storeMode();
+                ensureLabReady().then(function (ok) {
+                    if (mode !== next) return;
+                    if (!ok) {
+                        var fb = (body.classList.contains('dark-mode') || current === 'dark' || current === 'image' || isLabScene(current)) ? 'dark' : 'none';
+                        mode = fb;
+                        applyResolved(fb);
+                        syncTheme();
+                        syncOptions();
+                        syncPaletteUI();
+                        markDrawerActive();
+                        if (persist) storeMode();
+                        if (typeof window.showToast === 'function') {
+                            window.showToast('背景资源加载失败，已切换为' + (fb === 'dark' ? '深色' : '浅色'), 'warning');
+                        }
+                        return;
+                    }
+                    applyMode(next, false);
+                    if (persist) storeMode();
+                });
+                return;
+            }
+
             var actual = resolveActual(next);
             if (actual === current) {
                 mode = next;
@@ -1309,17 +1460,45 @@
         } catch (e) { saved = 'none'; }
 
         var initMode = normalizeMode(saved);
-        var initActual = resolveActual(initMode);
-        if (applyResolved(initActual)) {
+        if (isKnownLabScene(initMode) && !labReady) {
+            /* 上次用的是动态背景：先以深色玻璃兜底，不阻塞首屏，再异步加载背景资源 */
             mode = initMode;
+            applyResolved('dark');
+            syncTheme();
+            syncOptions();
+            syncPaletteUI();
+            markDrawerActive();
+            ensureLabReady().then(function (ok) {
+                if (mode !== initMode) return;
+                if (!ok) {
+                    var fbSaved = systemDark() ? 'dark' : 'none';
+                    mode = fbSaved;
+                    applyResolved(fbSaved);
+                    syncTheme();
+                    syncOptions();
+                    syncPaletteUI();
+                    markDrawerActive();
+                    storeMode();
+                    if (typeof window.showToast === 'function') {
+                        window.showToast('背景资源加载失败，已切换为' + (fbSaved === 'dark' ? '深色' : '浅色'), 'warning');
+                    }
+                    return;
+                }
+                applyMode(initMode, false);
+            });
         } else {
-            var fbInit = systemDark() ? 'dark' : 'none';
-            mode = fbInit;
-            applyResolved(fbInit);
+            var initActual = resolveActual(initMode);
+            if (applyResolved(initActual)) {
+                mode = initMode;
+            } else {
+                var fbInit = systemDark() ? 'dark' : 'none';
+                mode = fbInit;
+                applyResolved(fbInit);
+            }
+            syncTheme();
+            syncOptions();
+            syncPaletteUI();
+            markDrawerActive();
         }
-        syncTheme();
-        syncOptions();
-        syncPaletteUI();
-        markDrawerActive();
     });
 })();
