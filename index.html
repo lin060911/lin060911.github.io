@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>网站导航</title>
-    <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-    <link rel="preload" href="vendor/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="vendor/fontawesome/css/subset.min.css">
+    <link rel="preload" href="vendor/fontawesome/webfonts/fa-solid-900-subset.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="icon" type="image/png" sizes="32x32" href="icon.png">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -304,9 +304,16 @@
                 </button>
             </header>
 
-            <section class="bg-drawer-stage" aria-label="效果预览">
+            <section class="bg-drawer-stage" id="bgDrawerStage" aria-label="效果预览">
                 <canvas id="bgDrawerPreview" aria-hidden="true"></canvas>
                 <div class="bg-preview-scrim" aria-hidden="true"></div>
+                <div class="bg-stage-notice" id="bgStageNotice" hidden>
+                    <span class="bg-stage-notice-icon" aria-hidden="true"><i class="fas fa-circle-notch" id="bgStageNoticeIcon"></i></span>
+                    <div class="bg-stage-notice-text">
+                        <strong class="bg-stage-notice-title" id="bgStageNoticeTitle"></strong>
+                        <span class="bg-stage-notice-sub" id="bgStageNoticeSub"></span>
+                    </div>
+                </div>
                 <div class="bg-preview-top">
                     <span class="bg-preview-index" id="bgPreviewIndex">01 / 23</span>
                     <span class="bg-preview-swatches" id="bgPreviewSwatches" aria-hidden="true"></span>

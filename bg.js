@@ -126,6 +126,11 @@
         var previewDescEl = document.getElementById('bgPreviewDesc');
         var previewTagsEl = document.getElementById('bgPreviewTags');
         var previewSwatchesEl = document.getElementById('bgPreviewSwatches');
+        var stageEl = document.getElementById('bgDrawerStage');
+        var noticeEl = document.getElementById('bgStageNotice');
+        var noticeIconEl = document.getElementById('bgStageNoticeIcon');
+        var noticeTitleEl = document.getElementById('bgStageNoticeTitle');
+        var noticeSubEl = document.getElementById('bgStageNoticeSub');
 
         /* ---------- 场景数据（按需加载，见 ensureLabReady） ---------- */
         var labScenes = [];
@@ -134,6 +139,9 @@
         var labReady = false;
         var labLoadingPromise = null;
         var scriptPromises = {};
+        var texturePromises = {};
+        var textureStates = {};
+        var applyToken = 0;
         var renderer = null;
         var previewRenderer = null;
         var previewRendererTried = false;
@@ -167,6 +175,12 @@
             lunar: ['bg-lab/moon-texture.js'],
             giants: ['bg-lab/planet-textures.js'],
             bluemarble: ['bg-lab/astro-textures.js']
+        };
+        /* 仅用于提示文案：贴图包体积（gzip 前的大致体积） */
+        var TEXTURE_SIZES = {
+            lunar: '约 280 KB',
+            giants: '约 110 KB',
+            bluemarble: '约 2.2 MB'
         };
 
         function loadScript(src) {
@@ -203,18 +217,45 @@
             }
         }
 
-        /* 只有月相 / 巨行星 / 蓝星需要大体积贴图，用到时才加载对应文件 */
+        function isTextureScene(sceneId) {
+            return Object.prototype.hasOwnProperty.call(TEXTURE_SCRIPTS, sceneId);
+        }
+
+        function texturesReady(sceneId) {
+            var scene = labById[sceneId];
+            if (!isTextureScene(sceneId)) return true;
+            if (!scene) return false;
+            if (sceneId === 'lunar') return !!scene.textureSrc;
+            if (sceneId === 'giants') return !!(scene.textures && scene.textures.uSaturnTex);
+            if (sceneId === 'bluemarble') return !!(scene.textures && scene.textures.uEarthDayTex);
+            return true;
+        }
+
+        /* 只有月相 / 巨行星 / 蓝星需要大体积贴图；
+           浏览（悬停预览）时不下载，只有点选应用或恢复上次选择时才加载对应文件 */
         function ensureSceneTextures(sceneId) {
             var files = TEXTURE_SCRIPTS[sceneId];
             var scene = labById[sceneId];
             if (!files || !scene) return Promise.resolve(true);
-            if (sceneId === 'lunar' && scene.textureSrc) return Promise.resolve(true);
-            if (sceneId === 'giants' && scene.textures && scene.textures.uSaturnTex) return Promise.resolve(true);
-            if (sceneId === 'bluemarble' && scene.textures && scene.textures.uEarthDayTex) return Promise.resolve(true);
-            return Promise.all(files.map(loadScript)).then(function () {
+            if (texturesReady(sceneId)) return Promise.resolve(true);
+            if (texturePromises[sceneId]) return texturePromises[sceneId];
+            textureStates[sceneId] = 'loading';
+            var p = Promise.all(files.map(loadScript)).then(function () {
                 patchSceneTextures(sceneId);
+                if (!texturesReady(sceneId)) throw new Error('texture patch failed');
+                textureStates[sceneId] = 'ready';
                 return true;
-            }).catch(function () { return false; });
+            }).catch(function () {
+                textureStates[sceneId] = 'error';
+                return false;
+            }).then(function (ok) {
+                delete texturePromises[sceneId];
+                /* 抽屉正开着且当前预览的就是这个场景：用加载结果刷新舞台（加载中 → 真实画面 / 失败提示） */
+                if (drawerOpen && drawerActiveScene === sceneId) previewScene(sceneId);
+                return ok;
+            });
+            texturePromises[sceneId] = p;
+            return p;
         }
 
         function ensureLabReady() {
@@ -675,24 +716,73 @@
                 btn.dataset.scene = scene.id;
                 btn.setAttribute('role', 'option');
                 btn.setAttribute('aria-selected', 'false');
-                btn.title = scene.desc || scene.name;
+                btn.title = (scene.desc || scene.name) + (isTextureScene(scene.id) ? '（含真实贴图，点击应用后才下载）' : '');
                 var icon = SCENE_ICONS[scene.id] || 'fa-circle-half-stroke';
                 btn.innerHTML = '<span class="bg-card-symbol" aria-hidden="true"><i class="fas ' + icon + '"></i></span>'
                     + '<span class="bg-card-meta">'
                     + '<span class="bg-card-name">' + esc(scene.name) + '</span>'
                     + '<span class="bg-card-en">' + esc(scene.en || '') + '</span>'
                     + '</span>'
+                    + '<i class="fas fa-circle-notch fa-spin bg-card-loading" aria-hidden="true"></i>'
                     + '<i class="fas fa-check bg-card-check" aria-hidden="true"></i>';
                 btn.addEventListener('mouseenter', function () { previewScene(scene.id); });
                 btn.addEventListener('focus', function () { previewScene(scene.id); });
-                btn.addEventListener('click', function () {
-                    applyMode(scene.id, true);
-                    previewScene(scene.id);
-                    markDrawerActive();
-                    if (typeof window.showToast === 'function') window.showToast('已切换背景「' + scene.name + '」', 'success');
-                });
+                btn.addEventListener('click', function () { activateSceneFromDrawer(scene.id); });
                 drawerList.appendChild(btn);
             });
+        }
+
+        function setCardLoading(sceneId, on) {
+            if (!drawerList) return;
+            Array.prototype.forEach.call(drawerList.children, function (card) {
+                if (card.dataset && card.dataset.scene === sceneId) card.classList.toggle('is-loading', !!on);
+            });
+        }
+
+        function clearCardLoading() {
+            if (!drawerList) return;
+            Array.prototype.forEach.call(drawerList.children, function (card) {
+                card.classList.remove('is-loading');
+            });
+        }
+
+        /* 抽屉卡片点选：
+           - 普通场景：立即应用
+           - 带真实贴图的场景（月相 / 巨行星 / 蓝星）：点击后才下载贴图，下载期间显示加载态，完成后自动应用 */
+        function activateSceneFromDrawer(sceneId) {
+            var scene = labById[sceneId];
+            if (!scene) return;
+            /* 每次点选都递增令牌：作废之前尚未完成的贴图加载回调（避免慢请求回来覆盖新选择） */
+            var token = ++applyToken;
+            clearCardLoading();
+            if (isTextureScene(sceneId) && !texturesReady(sceneId)) {
+                setCardLoading(sceneId, true);
+                textureStates[sceneId] = 'loading';
+                if (drawerOpen) previewScene(sceneId);
+                ensureSceneTextures(sceneId).then(function (ok) {
+                    setCardLoading(sceneId, false);
+                    if (token !== applyToken) return;
+                    if (!ok) {
+                        if (typeof window.showToast === 'function') {
+                            window.showToast('「' + scene.name + '」贴图加载失败，请检查网络后重试', 'warning');
+                        }
+                        return;
+                    }
+                    applyMode(sceneId, true);
+                    if (drawerOpen && drawerActiveScene === sceneId) previewScene(sceneId);
+                    markDrawerActive();
+                    if (typeof window.showToast === 'function') {
+                        window.showToast('已切换背景「' + scene.name + '」', 'success');
+                    }
+                });
+                return;
+            }
+            applyMode(sceneId, true);
+            previewScene(sceneId);
+            markDrawerActive();
+            if (typeof window.showToast === 'function') {
+                window.showToast('已切换背景「' + scene.name + '」', 'success');
+            }
         }
 
         function ensurePreviewRenderer() {
@@ -725,6 +815,45 @@
                 else previewSwatchesEl.classList.remove('custom');
             }
             if (previewCanvas) previewCanvas.style.setProperty('--preview-accent', paletteMeta(scene.id).accent);
+            if (stageEl) stageEl.style.setProperty('--preview-accent', paletteMeta(scene.id).accent);
+        }
+
+        /* 需要贴图的场景在「未加载」时的预览舞台提示：
+           idle → 提示点击后才下载；loading → 下载中；error → 失败可重试 */
+        function updateStageNotice(sceneId) {
+            if (!noticeEl) return;
+            var scene = labById[sceneId];
+            var state = textureStates[sceneId] === 'loading' ? 'loading' : (textureStates[sceneId] === 'error' ? 'error' : 'idle');
+            var size = TEXTURE_SIZES[sceneId] || '';
+            var iconClass = 'fas ';
+            var title = '';
+            var sub = '';
+            if (state === 'loading') {
+                iconClass += 'fa-circle-notch fa-spin';
+                title = '正在加载真实贴图…';
+                sub = '约 ' + size.replace(/^约\s*/, '') + '，加载完成后自动应用';
+            } else if (state === 'error') {
+                iconClass += 'fa-triangle-exclamation';
+                title = '贴图加载失败';
+                sub = '请检查网络后重新点击卡片';
+            } else {
+                iconClass += SCENE_ICONS[sceneId] || 'fa-image';
+                title = '点击卡片应用并加载贴图';
+                sub = (scene ? scene.name : '') + ' 使用真实贴图，约 ' + size.replace(/^约\s*/, '') + '，仅在点击后下载';
+            }
+            if (noticeIconEl) noticeIconEl.className = iconClass;
+            if (noticeTitleEl) noticeTitleEl.textContent = title;
+            if (noticeSubEl) noticeSubEl.textContent = sub;
+            if (stageEl) stageEl.setAttribute('data-notice', state);
+            noticeEl.hidden = false;
+        }
+
+        function clearStageNotice() {
+            if (noticeEl) noticeEl.hidden = true;
+            if (stageEl) {
+                stageEl.classList.remove('is-pending');
+                stageEl.removeAttribute('data-notice');
+            }
         }
 
         function previewScene(sceneId) {
@@ -733,13 +862,22 @@
             drawerActiveScene = sceneId;
             lastDrawerScene = sceneId;
             updatePreviewInfo(scene);
-            ensureSceneTextures(sceneId);
             if (drawerList) {
                 Array.prototype.forEach.call(drawerList.children, function (card) {
                     card.classList.toggle('previewing', card.dataset.scene === sceneId);
                 });
             }
             ensurePreviewRenderer();
+            /* 需要真实贴图但尚未加载：不触发下载，只显示提示；点选卡片后才加载 */
+            if (isTextureScene(sceneId) && !texturesReady(sceneId)) {
+                if (previewRenderer) {
+                    try { previewRenderer.stop(); } catch (e) { /* ignore */ }
+                }
+                if (stageEl) stageEl.classList.add('is-pending');
+                updateStageNotice(sceneId);
+                return;
+            }
+            clearStageNotice();
             if (previewRenderer) {
                 try { previewRenderer.start(sceneId, activeColors(sceneId)); } catch (e) { /* ignore */ }
             }
@@ -1286,7 +1424,7 @@
         function applyResolved(name) {
             if (isLabScene(name)) {
                 if (!renderer) return false;
-                ensureSceneTextures(name);
+                /* 贴图场景应已由点选 / 初始化流程加载好贴图，这里不再隐式触发下载 */
                 /* 先显示画布再启动，保证引擎能读取到真实的视口尺寸 */
                 canvas.style.display = 'block';
                 var ok = false;
@@ -1482,6 +1620,29 @@
                     if (typeof window.showToast === 'function') {
                         window.showToast('背景资源加载失败，已切换为' + (fbSaved === 'dark' ? '深色' : '浅色'), 'warning');
                     }
+                    return;
+                }
+                if (isTextureScene(initMode) && !texturesReady(initMode)) {
+                    /* 恢复上次选择：贴图场景等待贴图就绪后再应用，期间保持深色玻璃兜底 */
+                    textureStates[initMode] = 'loading';
+                    ensureSceneTextures(initMode).then(function (texOk) {
+                        if (mode !== initMode) return;
+                        if (!texOk) {
+                            var fbTex = systemDark() ? 'dark' : 'none';
+                            mode = fbTex;
+                            applyResolved(fbTex);
+                            syncTheme();
+                            syncOptions();
+                            syncPaletteUI();
+                            markDrawerActive();
+                            storeMode();
+                            if (typeof window.showToast === 'function') {
+                                window.showToast('背景贴图加载失败，已切换为' + (fbTex === 'dark' ? '深色' : '浅色'), 'warning');
+                            }
+                            return;
+                        }
+                        applyMode(initMode, false);
+                    });
                     return;
                 }
                 applyMode(initMode, false);

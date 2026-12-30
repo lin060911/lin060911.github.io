@@ -4250,3 +4250,127 @@ body.has-scene.light-scene footer {
 .bg-drawer-loading.is-error i {
     color: var(--warning-color);
 }
+
+/* ============================================================
+   背景贴图按需下载：预览舞台提示与卡片加载态
+   ============================================================ */
+#bgDrawerPreview {
+    transition: opacity 0.25s ease;
+}
+
+.bg-drawer-stage.is-pending {
+    background:
+        radial-gradient(60% 80% at 20% 20%, color-mix(in srgb, var(--preview-accent, #8fd8ff) 50%, transparent), transparent 70%),
+        linear-gradient(135deg, #0a1024 0%, #141c38 52%, #070b16 100%);
+}
+
+.bg-drawer-stage.is-pending #bgDrawerPreview {
+    opacity: 0;
+}
+
+.bg-stage-notice {
+    position: absolute;
+    top: 36px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    pointer-events: none;
+    color: #f3f7ff;
+}
+
+.bg-stage-notice[hidden] {
+    display: none;
+}
+
+.bg-stage-notice-icon {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    background: rgba(8, 12, 24, 0.42);
+    color: color-mix(in srgb, var(--preview-accent, #8fd8ff) 72%, #ffffff);
+    font-size: 12px;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+
+.bg-stage-notice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.bg-stage-notice-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
+    color: rgba(244, 248, 255, 0.96);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+
+.bg-stage-notice-sub {
+    font-size: 10px;
+    line-height: 1.4;
+    color: rgba(236, 242, 255, 0.70);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bg-drawer-stage[data-notice="error"] .bg-stage-notice-icon {
+    color: #ffb27a;
+}
+
+.bg-card-loading {
+    display: none;
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--primary-color);
+}
+
+.bg-card.is-loading .bg-card-loading {
+    display: inline-block;
+}
+
+.bg-card.is-loading .bg-card-check {
+    display: none;
+}
+
+.bg-card.is-loading .bg-card-symbol {
+    color: var(--primary-color);
+}
+
+@media (max-width: 380px) {
+    .bg-stage-notice {
+        top: 34px;
+        left: 10px;
+        right: 10px;
+        gap: 6px;
+    }
+
+    .bg-stage-notice-icon {
+        width: 26px;
+        height: 26px;
+        font-size: 11px;
+    }
+
+    .bg-stage-notice-sub {
+        font-size: 9.5px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #bgDrawerPreview {
+        transition-duration: 0.01ms;
+    }
+}
