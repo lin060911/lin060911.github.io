@@ -2263,6 +2263,275 @@ void main() {
 }
 `;
 
+  /* ---------- 第 4 轮新增（24-26）：故障 / 点阵 / 浮膜 ---------- */
+
+  const EXTRA_BASE = `
+float inv(float a, float b, float x) { return 1.0 - smoothstep(a, b, x); }
+float lineAt(float x, float w) { return 1.0 - smoothstep(0.0, w, abs(x)); }
+float hash11(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453123); }
+float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+vec2 hash22(vec2 p) {
+  return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453123);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0;
+  float amp = 0.5;
+  mat2 m = mat2(0.8, 0.6, -0.6, 0.8);
+  for (int i = 0; i < 5; i++) {
+    v += amp * noise(p);
+    p = m * p * 2.03 + vec2(1.7, 9.2);
+    amp *= 0.5;
+  }
+  return v;
+}
+float fbm3(vec2 p) {
+  float v = 0.0;
+  float amp = 0.5;
+  for (int i = 0; i < 3; i++) {
+    v += amp * noise(p);
+    p = p * 2.03 + vec2(1.7, 9.2);
+    amp *= 0.5;
+  }
+  return v;
+}
+vec2 rot2(vec2 p, float a) {
+  float c = cos(a), s = sin(a);
+  return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+vec3 grain(vec2 pos) { return vec3((hash21(pos * 1.31 + vec2(0.7, 3.3)) - 0.5) * 0.014); }
+`;
+
+  /* 24 · 故障 GLITCH */
+  const GLITCH_FRAG = HEAD + EXTRA_BASE + `
+uniform vec4 uDeep;
+uniform vec4 uA;
+uniform vec4 uB;
+uniform vec4 uC;
+
+vec3 baseArt(vec2 uv, float tt) {
+  float asp = uRes.x / uRes.y;
+  vec2 q = vec2((uv.x - 0.5) * asp, uv.y - 0.5);
+  float w = fbm3(q * 2.2 + vec2(tt * 0.14, -tt * 0.10));
+  float band = 0.5 + 0.5 * sin((q.y * 3.2 + w * 2.6 + q.x * 0.9) * 3.0 + tt * 0.55);
+  vec3 c = mix(uDeep.rgb * 1.28, uA.rgb, smoothstep(0.10, 0.82, band));
+  float b2 = 0.5 + 0.5 * sin(q.x * 4.2 - q.y * 2.6 + tt * 0.35 + w * 1.5);
+  c = mix(c, uB.rgb, smoothstep(0.46, 0.94, b2) * 0.85);
+  c += uC.rgb * 0.38 * pow(band, 6.0);
+  c += uC.rgb * 0.20 * smoothstep(0.45, 0.495, abs(fract(q.y * 13.0 + 0.4 * sin(q.x * 3.0 + tt)) - 0.5));
+  c *= 0.84 + 0.30 * w;
+  return c;
+}
+
+void main() {
+  float asp = uRes.x / uRes.y;
+  float t = uTime;
+  vec2 uv = vUv;
+
+  // 间歇性爆发 + 偶发强脉冲
+  float burstA = smoothstep(0.50, 0.92, sin(t * 0.85) * 0.5 + 0.5 + 0.14 * sin(t * 3.1));
+  float burstB = step(0.80, hash11(floor(t * 5.0) + 2.0));
+  float glitch = clamp(burstA + 0.65 * burstB, 0.0, 1.0);
+
+  // 横向撕裂
+  float rows = 26.0;
+  float row = floor(uv.y * rows);
+  float rowT = floor(t * 8.0);
+  float hRow = hash21(vec2(row, rowT));
+  float sliceOn = step(1.0 - 0.40 * glitch, hRow);
+  float shift = (hash21(vec2(row + 7.3, rowT + 1.7)) - 0.5) * 0.22 * glitch * sliceOn;
+  float bandId = floor(uv.y * 6.0 + sin(t * 0.7));
+  float bandH = hash21(vec2(bandId, floor(t * 4.0)));
+  float bandShift = (bandH - 0.5) * 0.09 * glitch * step(0.62, bandH);
+  float nearM = exp(-pow((uv.y - uMouse.y) * 12.0, 2.0));
+  shift += (hash21(vec2(row + 3.3, rowT + 5.1)) - 0.5) * 0.55 * nearM * (0.22 + 0.55 * uForce + 0.25 * glitch);
+
+  vec2 suv = uv + vec2(shift + bandShift, 0.0);
+  suv.x = fract(suv.x + 1.0);
+
+  // RGB 通道错位
+  float ca = 0.004 + 0.020 * glitch + 0.024 * nearM * (0.4 + uForce);
+  vec2 dir = vec2(1.0, 0.14);
+  vec3 col;
+  col.r = baseArt(clamp(suv + dir * ca, 0.001, 0.999), t).r;
+  col.g = baseArt(clamp(suv, 0.001, 0.999), t).g;
+  col.b = baseArt(clamp(suv - dir * ca, 0.001, 0.999), t).b;
+
+  // 色块噪点
+  vec2 blk = vec2(floor(uv.x * 9.0), floor(uv.y * 13.0));
+  float bh = hash21(blk + floor(t * 6.0) * 1.3);
+  float blockM = step(0.955, bh) * (0.35 + 0.65 * glitch);
+  vec3 blockCol = mix(uA.rgb, uB.rgb, hash21(blk + 2.2));
+  col = mix(col, blockCol, blockM * 0.55);
+
+  // 竖向坏列
+  float colX = floor(uv.x * 140.0);
+  float colOn = step(0.985, hash11(colX * 2.7 + floor(t * 9.0) * 3.1));
+  col = mix(col, uC.rgb * 0.85, colOn * 0.55 * (0.35 + 0.65 * glitch));
+
+  // 滚动跟踪条
+  float trackY = fract(t * 0.11 + 0.1);
+  float bandD = abs(fract(uv.y - trackY + 0.5) - 0.5);
+  float trackM = exp(-pow(bandD / 0.032, 2.0));
+  float snow = hash21(vec2(floor(uv.y * 320.0), floor(uv.x * 64.0 + t * 40.0)));
+  col += vec3(snow) * trackM * 0.30;
+  col = mix(col, vec3(0.72 + 0.28 * snow), trackM * 0.10);
+
+  // 扫描线 / 静电 / 噪线
+  col *= 0.92 + 0.08 * sin(uv.y * uRes.y * 1.1 + t * 8.0);
+  float st = hash21(vec2(floor(uv.x * 300.0), floor(uv.y * 170.0 + t * 60.0)));
+  col += (st - 0.5) * 0.09;
+  float lineId = floor(uv.y * 74.0);
+  float lineT = floor(t * 12.0);
+  float lineH = hash11(lineId * 1.7 + lineT * 3.1);
+  float nline = exp(-pow((fract(uv.y * 74.0) - 0.5) / 0.07, 2.0)) * step(0.78, lineH);
+  col += uC.rgb * nline * (0.10 + 0.22 * glitch);
+
+  // 边缘暗角与胶片颗粒
+  col *= 1.0 - 0.32 * dot(vUv - 0.5, vUv - 0.5);
+  col += grain(vUv * uRes);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
+  /* 25 · 点阵 LED MATRIX */
+  const MATRIX_FRAG = HEAD + EXTRA_BASE + `
+uniform vec4 uDeep;
+uniform vec4 uA;
+uniform vec4 uB;
+uniform vec4 uC;
+
+void main() {
+  float asp = uRes.x / uRes.y;
+  float t = uTime;
+  vec2 uv = vUv;
+  float cols = 48.0;
+  float rows = floor(cols / max(asp, 0.35) + 0.5);
+  vec2 g = vec2(uv.x * cols, uv.y * rows);
+  vec2 id = floor(g);
+  vec2 f = fract(g) - 0.5;
+  float cellY = (id.y + 0.5) / rows;
+  float cellX = (id.x + 0.5) / cols;
+  vec2 p = vec2((cellX - 0.5) * asp, cellY - 0.5);
+  vec2 mp = vec2((uMouse.x - 0.5) * asp, uMouse.y - 0.5);
+
+  // 流动波纹 + 指针涟漪
+  float w1 = sin(p.x * 5.5 + t * 1.3 + sin(p.y * 6.5 - t * 0.9) * 1.6);
+  float w2 = sin(length(p - vec2(0.0, 0.02)) * 15.0 - t * 2.4);
+  float w3 = sin(p.y * 9.0 - t * 1.7 + p.x * 2.0);
+  float w4 = sin(p.x * 11.0 + p.y * 3.0 - t * 2.9);
+  float v = 0.5 + 0.5 * (0.38 * w1 + 0.26 * w2 + 0.20 * w3 + 0.16 * w4);
+  v = smoothstep(0.42, 0.66, v) * 0.85 + 0.15 * smoothstep(0.30, 0.80, 0.5 + 0.5 * w2);
+
+  float dm = length(p - mp);
+  v += 0.55 * exp(-pow((dm - 0.085) * 9.0, 2.0));
+  v += 0.28 * exp(-dm * dm * 9.0);
+  v = clamp(v, 0.0, 1.2);
+
+  float scanY = fract(t * 0.12);
+  float scan = exp(-pow((cellY - scanY) * 9.0, 2.0));
+
+  // LED 灯珠
+  float fd = length(f);
+  float r0 = 0.305;
+  float dotMask = inv(r0 - 0.070, r0 + 0.022, fd);
+  float lit = smoothstep(0.16, 0.34, v);
+  vec3 lc = mix(uB.rgb, uA.rgb, smoothstep(0.14, 0.56, v));
+  lc = mix(lc, uC.rgb, smoothstep(0.72, 1.04, v));
+  lc *= 0.72 + 0.55 * smoothstep(0.16, 0.82, v);
+  lc *= 0.92 + 0.08 * sin(t * 6.0 + hash21(id + 1.3) * 30.0);
+
+  float halo = exp(-pow(fd / 0.42, 2.0));
+  vec3 bg = uDeep.rgb * (0.88 + 0.12 * sin(cellY * 28.0 - t * 2.0));
+  bg += uB.rgb * 0.10 * inv(0.30, 0.42, fd);
+  // 未点亮的灯珠留一点暗底，显出点阵网格
+  bg += mix(uB.rgb, uDeep.rgb, 0.50) * dotMask * (0.16 + 0.07 * hash21(id + 4.7)) * (1.0 - lit);
+
+  vec3 col = bg + lc * (dotMask * lit + halo * lit * 0.22) * (0.82 + 0.42 * scan);
+  col += uA.rgb * 0.05 * exp(-dot(p, p) * 3.0);
+  col += uC.rgb * 0.10 * exp(-pow((uv.y - fract(t * 0.11 + 0.4)) * 34.0, 2.0));
+
+  col *= 1.0 - 0.32 * dot(vUv - 0.5, vUv - 0.5);
+  col += grain(vUv * uRes);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
+  /* 26 · 浮膜 SOAP FILM */
+  const SOAP_FILM_FRAG = HEAD + EXTRA_BASE + `
+uniform vec4 uDeep;
+uniform vec4 uA;
+uniform vec4 uB;
+uniform vec4 uC;
+
+void main() {
+  float asp = uRes.x / uRes.y;
+  float t = uTime;
+  vec2 uv = vUv;
+  vec2 q = vec2((uv.x - 0.5) * asp, uv.y - 0.5);
+  vec2 mp = vec2((uMouse.x - 0.5) * asp, uMouse.y - 0.5);
+
+  // 缓慢流动的膜厚场
+  vec2 fl1 = vec2(fbm(q * 1.7 + vec2(0.0, t * 0.055)), fbm(q * 1.7 + vec2(5.2, -t * 0.045)));
+  vec2 fl2 = vec2(fbm(q * 2.9 - vec2(t * 0.04, 1.3) + fl1 * 1.35), fbm(q * 2.9 + vec2(2.7, t * 0.03) + fl1 * 1.35));
+  float th = fbm(q * 1.5 + fl1 * 1.25 + vec2(0.0, t * 0.03));
+  th += 0.42 * fbm(q * 3.6 + fl2 * 1.05 + vec2(t * 0.05, 0.0));
+
+  // 指尖轻触：一圈厚度涟漪（幅度不变，只收小影响半径）
+  vec2 dv = q - mp;
+  float dm = length(dv);
+  th += 0.16 * exp(-dm * dm * 42.0) * cos(dm * 30.0 - t * 1.4);
+
+  // 归一化到膜厚值（0 附近是黑膜/破洞）
+  float fth = th * 1.55 - 0.24;
+  float holes = smoothstep(0.20, 0.05, fth);
+
+  // 薄膜干涉：R/G/B 三个波长的相位差
+  vec3 phase = 6.2831853 * 0.62 * fth / vec3(0.640, 0.545, 0.465);
+  vec3 irid = 0.5 + 0.5 * cos(phase);
+  irid = mix(irid, vec3(luma(irid)), 0.30);
+  irid = pow(irid, vec3(0.90));
+
+  // 受配色调制
+  vec3 tint = mix(uA.rgb, uC.rgb, smoothstep(0.10, 0.90, irid.g));
+  tint = mix(tint, uB.rgb, 0.40 * (1.0 - smoothstep(0.0, 0.55, irid.r)));
+  vec3 film = irid * (0.62 + 0.36 * tint);
+  film = mix(film, vec3(0.92), 0.10);
+
+  // 流纹高光与干涉细纹
+  float sheen = pow(0.5 + 0.5 * cos(6.2831853 * fth * 0.62 + 1.7), 5.0);
+  film += mix(uC.rgb, vec3(1.0), 0.5) * sheen * 0.26;
+  float fringe = pow(0.5 + 0.5 * cos(6.2831853 * fth * 2.4 + 0.6), 14.0);
+  film += mix(uC.rgb, vec3(1.0), 0.55) * fringe * 0.16;
+
+  vec3 col = uDeep.rgb * 0.62 + film * 0.78;
+  col = mix(col, uDeep.rgb * 0.26, holes * 0.94);
+
+  // 皂膜边框
+  float ex = min(uv.x, 1.0 - uv.x) * asp;
+  float ey = min(uv.y, 1.0 - uv.y);
+  float ed = min(ex, ey);
+  float mask = smoothstep(0.012, 0.060, ed);
+  float rim = exp(-pow((ed - 0.034) / 0.013, 2.0));
+  col = col * mask + uDeep.rgb * 0.22 * (1.0 - mask);
+  col += mix(uB.rgb, uC.rgb, 0.6) * rim * 0.45;
+
+  col *= 1.0 - 0.26 * dot(vUv - 0.5, vUv - 0.5);
+  col += grain(vUv * uRes);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
   /* ---------- 场景定义 ---------- */
 
   function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
@@ -2698,7 +2967,52 @@ void main() {
         st.spin = (st.spin + spd * e.dt) % 6.2831853;
         e.set('uSpin', st.spin);
       }
-    }
+    },
+    {
+      id: 'glitch',
+      name: '故障',
+      en: 'GLITCH',
+      desc: '铬色流体画面被磁带式故障反复撕开：错位色块、红蓝通道分离与滚动的雪花条；指针压在哪一行，哪一行就扭曲得更厉害。',
+      tags: ['故障艺术', '色散', '扫描线'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '信号错乱', accent: '#ff4f8a', colors: ['#050510', '#ff2a6d', '#05d9e8', '#f9f871'] },
+        { name: '磁带暖调', accent: '#ff8a4a', colors: ['#120a06', '#ff7a3a', '#3ad0c0', '#ffe8a0'] },
+        { name: '蓝屏', accent: '#5fa8ff', colors: ['#020a1a', '#2f8fff', '#8f5cff', '#eaffff'] },
+        { name: '黑白噪点', accent: '#d0d0d0', colors: ['#080808', '#e8e8e8', '#888888', '#ffffff'] }
+      ],
+      fragment: GLITCH_FRAG
+    },
+    {
+      id: 'ledmatrix',
+      name: '点阵',
+      en: 'LED MATRIX',
+      desc: '一整面发光二极管屏上，波纹从中心一圈圈推向外沿，色彩由低处的蓝紫渐变到高处的暖白；指针是一枚磁石，所到之处灯珠被唤醒成环。',
+      tags: ['点阵屏', '灯珠', '波纹'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '琥珀点阵', accent: '#ffb04a', colors: ['#0a0602', '#ff9a2a', '#7a3a10', '#fff0c0'] },
+        { name: '冰蓝', accent: '#5fc8ff', colors: ['#020814', '#3fb8ff', '#123a7a', '#f0fbff'] },
+        { name: '玫红', accent: '#ff5fa0', colors: ['#10040c', '#ff3f8a', '#6a1a4a', '#ffe0ec'] },
+        { name: '荧光绿', accent: '#6fff9f', colors: ['#020c04', '#4fff8a', '#145a2a', '#f0fff4'] }
+      ],
+      fragment: MATRIX_FRAG
+    },
+    {
+      id: 'soapfilm',
+      name: '浮膜',
+      en: 'SOAP FILM',
+      desc: '一层被撑开的皂膜缓缓流动，厚度起伏让光在薄膜上下表面干涉出虹彩流纹，薄处破成深色空洞；指尖按上去会荡开一圈厚度涟漪。',
+      tags: ['薄膜干涉', '虹彩', '流体'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '经典虹彩', accent: '#ff7ac0', colors: ['#05060c', '#ff5fa8', '#4fc8ff', '#fff4d0'] },
+        { name: '油膜金', accent: '#e0b04a', colors: ['#0a0904', '#d8a23a', '#3f9ac0', '#fff0d8'] },
+        { name: '极地', accent: '#6fe0ff', colors: ['#03101a', '#4fe0ff', '#8a7cff', '#eaffff'] },
+        { name: '薄荷', accent: '#4fe8c0', colors: ['#02120f', '#3fffc0', '#5f9fff', '#f0fff8'] }
+      ],
+      fragment: SOAP_FILM_FRAG
+    },
   ];
 
   window.SCENES = SCENES;

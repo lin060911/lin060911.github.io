@@ -4,7 +4,7 @@
    - 纯色玻璃：浅色 / 深色
    - 动态背景：直接读取 bg-lab/scenes.js（来自 WEBGL 项目）
        · 主面板保留常用快捷项：极光 / 丝绸 / 烟雾 / 月夜 / 隐现
-       · 「更多」打开右侧抽屉，可选全部 23 套 WebGL 背景
+       · 「更多」打开右侧抽屉，可选全部 26 套 WebGL 背景
    - 「自定义图片」：本地图片作为封面背景，压缩后存 localStorage('navBgImage')
    - 选择结果保存在 localStorage('navBgScene')；
      「跟随系统」保存 'auto'，实际场景随系统外观变化
@@ -48,7 +48,10 @@
         blackhole: 'fa-bullseye',
         giants: 'fa-globe',
         lunar: 'fa-moon',
-        bluemarble: 'fa-earth-americas'
+        bluemarble: 'fa-earth-americas',
+        glitch: 'fa-bolt',
+        ledmatrix: 'fa-table-cells',
+        soapfilm: 'fa-droplet'
     };
 
     var ELEMENT_VARS = [
@@ -64,7 +67,7 @@
         ink: '水墨', latent: '隐现·噪点', latentsoft: '隐现·柔光', papercut: '樱',
         contour: '等高线', opart: '欧普', field: '磁场', halftone: '半调',
         plexus: '脉络', blackhole: '黑洞', giants: '巨行星', lunar: '月相',
-        bluemarble: '蓝星'
+        bluemarble: '蓝星', glitch: '故障', ledmatrix: '点阵', soapfilm: '浮膜'
     };
 
     function ready(fn) {
