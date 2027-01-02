@@ -103,6 +103,9 @@ const COLOR_PALETTE = [
     { hex: '#795548', name: '棕' },
 ];
 
+/* 个人作品统一走 GitHub Pages 固定入口，不写自定义域名（域名到期也不影响访问） */
+const PAGES_BASE = 'https://lin060911.github.io/';
+
 const originalWebsites = [
     // 工具
     { id:"baidu", name:"百度", url:"https://www.baidu.com", category:"工具", icon:"", image:"./images/logos/baidu.webp", color:"#e7eefd", iconColor:"#ffffff", desc:"中文搜索引擎" },
@@ -168,15 +171,16 @@ const originalWebsites = [
     { id:"4399", name:"4399", url:"https://www.4399.com/", category:"游戏", icon:"", image:"./images/logos/4399.webp", color:"#74be1c", iconColor:"#ffffff", desc:"在线休闲小游戏平台" },
 
 
-    { id:"demine", name:"反向扫雷", url:"https://lin060911.github.io/deMine/", category:"游戏", icon:"", image:"./images/bomb.webp", color:"#8fd377", iconColor:"#ffffff", desc:"逆向思维逻辑解密", personal: true, accentCard: true },
-    { id:"1game", name:"来一把!", url:"https://lin060911.github.io/1game/", category:"游戏", icon:"", image:"./images/1game.webp", color:"#4a69e5", iconColor:"#ffffff", desc:"双人battle小游戏", personal: true },
-    { id:"react-test", name:"反应测试中心", url:"https://lin060911.github.io/react/", category:"游戏", icon:"", image:"./images/react.webp", color:"#40e231", iconColor:"#ffffff", desc:"反应速度测试", personal: true },
-    { id:"memory", name:"记忆力测试中心", url:"https://lin060911.github.io/memory/", category:"游戏", icon:"", image:"./images/memory.webp", color:"#d8be2b", iconColor:"#f7c948", desc:"记忆力测试挑战", personal: true },
-    { id:"make24", name:"算24点", url:"https://lin060911.github.io/Make24/", category:"游戏", icon:"", image:"./images/make24.webp", color:"#f03e52", iconColor:"#ffffff", desc:"四则运算益智挑战", personal: true },
-    { id:"color-master", name:"色彩大师", url:"https://lin060911.github.io/color/", category:"游戏", icon:"", image:"./images/color.webp", color:"#ffffff", iconColor:"#ffffff", desc:"色差辨别挑战", personal: true },
-    { id:"danyu", name:"弹雨漫步", url:"https://lin060911.github.io/NS/", category:"游戏", icon:"", image:"./images/ns.webp", color:"#2d2f47", iconColor:"#ffffff", desc:"轻量化肉鸽弹幕射击", personal: true },
-    { id:"tsense", name:"时间感测试", url:"https://lin060911.github.io/tSense/", category:"游戏", icon:"fas fa-clock", image:"", color:"#3f87e0", iconColor:"#ffffff", desc:"人体内在时钟校准", personal: true },
-    { id:"bg-lab", name:"Bg-Lab", url:"https://l1nzy.cn/bg/", category:"工具", icon:"", image:"./images/bg.webp", color:"#0b0e17", iconColor:"#ffffff", desc:"WebGL 动态背景图鉴", personal: true },
+    { id:"demine", name:"反向扫雷", url:PAGES_BASE + "deMine/", category:"游戏", icon:"", image:"./images/bomb.webp", color:"#8fd377", iconColor:"#ffffff", desc:"逆向思维逻辑解密", personal: true, accentCard: true },
+    { id:"1game", name:"来一把!", url:PAGES_BASE + "1game/", category:"游戏", icon:"", image:"./images/1game.webp", color:"#4a69e5", iconColor:"#ffffff", desc:"双人battle小游戏", personal: true },
+    { id:"react-test", name:"反应测试中心", url:PAGES_BASE + "react/", category:"游戏", icon:"", image:"./images/react.webp", color:"#40e231", iconColor:"#ffffff", desc:"反应速度测试", personal: true },
+    { id:"memory", name:"记忆力测试中心", url:PAGES_BASE + "memory/", category:"游戏", icon:"", image:"./images/memory.webp", color:"#d8be2b", iconColor:"#f7c948", desc:"记忆力测试挑战", personal: true },
+    { id:"make24", name:"算24点", url:PAGES_BASE + "Make24/", category:"游戏", icon:"", image:"./images/make24.webp", color:"#f03e52", iconColor:"#ffffff", desc:"四则运算益智挑战", personal: true },
+    { id:"color-master", name:"色彩大师", url:PAGES_BASE + "color/", category:"游戏", icon:"", image:"./images/color.webp", color:"#ffffff", iconColor:"#ffffff", desc:"色差辨别挑战", personal: true },
+    { id:"danyu", name:"弹雨漫步", url:PAGES_BASE + "NS/", category:"游戏", icon:"", image:"./images/ns.webp", color:"#2d2f47", iconColor:"#ffffff", desc:"轻量化肉鸽弹幕射击", personal: true },
+    { id:"tsense", name:"时间感测试", url:PAGES_BASE + "tSense/", category:"游戏", icon:"fas fa-clock", image:"", color:"#3f87e0", iconColor:"#ffffff", desc:"人体内在时钟校准", personal: true },
+    { id:"bg-lab", name:"Bg-Lab", url:PAGES_BASE + "bg/", category:"工具", icon:"", image:"./images/bg.webp", color:"#0b0e17", iconColor:"#ffffff", desc:"WebGL 动态背景图鉴", personal: true },
+    { id:"ui", name:"UI库", url:PAGES_BASE + "ui/", category:"工具", icon:"", image:"./images/ui.webp", color:"#1f3bd8", iconColor:"#f3eee3", desc:"UI 效果图鉴 · 实时演示与源码", personal: true },
 
 ];
 
