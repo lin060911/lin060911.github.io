@@ -4,7 +4,7 @@
    - 纯色玻璃：浅色 / 深色
    - 动态背景：直接读取 bg-lab/scenes.js（来自 WEBGL 项目）
        · 主面板保留常用快捷项：极光 / 丝绸 / 烟雾 / 月夜 / 隐现
-       · 「更多」打开右侧抽屉，可选全部 26 套 WebGL 背景
+       · 「更多」打开右侧抽屉，可选全部 26 套 Bg-Lab 动态背景（WebGL + Canvas2D）
    - 「自定义图片」：本地图片作为封面背景，压缩后存 localStorage('navBgImage')
    - 选择结果保存在 localStorage('navBgScene')；
      「跟随系统」保存 'auto'，实际场景随系统外观变化
@@ -31,15 +31,13 @@
         moon: 'fa-moon',
         lava: 'fa-fire',
         ocean: 'fa-fish-fins',
-        ripple: 'fa-water',
         silk: 'fa-ribbon',
         fog: 'fa-smog',
-        bokeh: 'fa-lightbulb',
         kaleido: 'fa-dice-d20',
         ink: 'fa-scroll',
         latent: 'fa-braille',
         latentsoft: 'fa-wind',
-        papercut: 'fa-cloud-sun',
+        sakura: 'fa-cloud-sun',
         contour: 'fa-mountain',
         opart: 'fa-chess-board',
         field: 'fa-magnet',
@@ -50,8 +48,10 @@
         lunar: 'fa-moon',
         bluemarble: 'fa-earth-americas',
         glitch: 'fa-bolt',
+        soapfilm: 'fa-droplet',
         ledmatrix: 'fa-table-cells',
-        soapfilm: 'fa-droplet'
+        dotrepel: 'fa-circle-dot',
+        checker: 'fa-border-all'
     };
 
     var ELEMENT_VARS = [
@@ -63,11 +63,12 @@
     /* 场景名称（资源尚未按需加载时也能用于选项状态显示） */
     var LAB_NAMES = {
         aurora: '极光', nebula: '星云', moon: '月夜', lava: '熔岩', ocean: '深海',
-        ripple: '波纹', silk: '丝绸', fog: '烟雾', bokeh: '浮光', kaleido: '万花筒',
-        ink: '水墨', latent: '隐现·噪点', latentsoft: '隐现·柔光', papercut: '樱',
+        silk: '丝绸', fog: '烟雾', kaleido: '万花筒', ink: '水墨',
+        latent: '隐现·噪点', latentsoft: '隐现·柔光', sakura: '樱',
         contour: '等高线', opart: '欧普', field: '磁场', halftone: '半调',
         plexus: '脉络', blackhole: '黑洞', giants: '巨行星', lunar: '月相',
-        bluemarble: '蓝星', glitch: '故障', ledmatrix: '点阵', soapfilm: '浮膜'
+        bluemarble: '蓝星', glitch: '故障', soapfilm: '浮膜',
+        ledmatrix: '晶点', dotrepel: '点阵', checker: '棋盘'
     };
 
     function ready(fn) {
@@ -626,7 +627,8 @@
                 return ['底', '暗', '带', '色1', '色2', '色3', '色4', '色5', '色6'].slice(0, scene.colors.length);
             }
             var map = {
-                uDeep: '底', uBg: '底', uBack: '暗', uFront: '带', uFog: '雾',
+                uDeep: '底', uBg: '底', uDot: '点', uHot: '热',
+                uBack: '暗', uFront: '带', uFog: '雾',
                 uA: '主', uB: '辅', uC: '亮', uD: '次',
                 uC1: '主', uC2: '辅', uC3: '亮', uC4: '高光'
             };
@@ -771,11 +773,30 @@
         function buildDrawerList() {
             if (!drawerList) return;
             drawerList.innerHTML = '';
+            var catCounts = {};
             labScenes.forEach(function (scene) {
+                var key = scene.cat || '其他';
+                catCounts[key] = (catCounts[key] || 0) + 1;
+            });
+            var lastCat = null;
+            labScenes.forEach(function (scene) {
+                var cat = scene.cat || '其他';
+                if (cat !== lastCat) {
+                    var head = document.createElement('div');
+                    head.className = 'bg-group-head';
+                    head.setAttribute('role', 'presentation');
+                    head.dataset.cat = cat;
+                    head.innerHTML = '<span class="bg-group-name">' + esc(cat) + '</span>'
+                        + '<span class="bg-group-count">' + catCounts[cat] + ' 套</span>'
+                        + '<span class="bg-group-line" aria-hidden="true"></span>';
+                    drawerList.appendChild(head);
+                    lastCat = cat;
+                }
                 var btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'bg-card';
                 btn.dataset.scene = scene.id;
+                btn.dataset.cat = cat;
                 btn.setAttribute('role', 'option');
                 btn.setAttribute('aria-selected', 'false');
                 btn.title = (scene.desc || scene.name) + (isTextureScene(scene.id) ? '（悬停显示压缩预览，点击应用时加载高清贴图）' : '');
@@ -856,7 +877,7 @@
 
         function updatePreviewInfo(scene) {
             var idx = labIndexById[scene.id];
-            if (previewIndexEl) previewIndexEl.textContent = pad2(idx + 1) + ' / ' + pad2(labScenes.length);
+            if (previewIndexEl) previewIndexEl.textContent = pad2(idx + 1) + ' / ' + pad2(labScenes.length) + (scene.cat ? ' · ' + scene.cat : '');
             if (previewNameEl) previewNameEl.textContent = scene.name;
             if (previewEnEl) previewEnEl.textContent = scene.en || '';
             if (previewDescEl) previewDescEl.textContent = scene.desc || '';
@@ -947,7 +968,7 @@
             lastDrawerScene = sceneId;
             updatePreviewInfo(scene);
             if (drawerList) {
-                Array.prototype.forEach.call(drawerList.children, function (card) {
+                Array.prototype.forEach.call(drawerList.querySelectorAll('.bg-card'), function (card) {
                     card.classList.toggle('previewing', card.dataset.scene === sceneId);
                 });
             }

@@ -319,6 +319,25 @@ body[data-scene="image"] {
     background: #070b18;
 }
 
+/* 2D 叠加画布：供 kind:'2d' 的 Canvas2D 场景（如点阵）使用，默认隐藏 */
+.bg-2d-layer {
+    position: fixed;
+    inset: 0;
+    z-index: -3;
+    display: none;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.bg-drawer-stage > .bg-2d-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+}
+
 body {
     position: relative;
     isolation: isolate;
@@ -4121,6 +4140,48 @@ body.has-scene.light-scene footer {
 /* 「更多」抽屉列表：符号式选项，与主面板背景效果选项保持同一视觉语言 */
 .bg-drawer-list {
     gap: 8px;
+}
+
+/* 分类标题：横跨两列，细分隔线 */
+.bg-group-head {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 3px 0;
+    margin-top: 2px;
+    color: var(--text-secondary);
+    pointer-events: none;
+}
+
+.bg-group-head:first-child {
+    padding-top: 0;
+    margin-top: 0;
+}
+
+.bg-group-name {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    line-height: 1.4;
+    color: var(--text-color);
+    opacity: 0.84;
+}
+
+.bg-group-count {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+    opacity: 0.58;
+    font-variant-numeric: tabular-nums;
+}
+
+.bg-group-line {
+    flex: 1 1 auto;
+    height: 1px;
+    min-width: 12px;
+    background: color-mix(in srgb, var(--text-color) 14%, transparent);
 }
 
 .bg-card {

@@ -87,6 +87,13 @@
 
         canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); });
 
+        /* 2D 叠加层：供 kind:'2d' 的 Canvas2D 场景使用，默认隐藏 */
+        var layer2d = document.createElement('canvas');
+        layer2d.className = 'bg-2d-layer';
+        layer2d.setAttribute('aria-hidden', 'true');
+        if (canvas.parentNode) canvas.parentNode.insertBefore(layer2d, canvas.nextSibling);
+        var ctx2d = layer2d.getContext('2d');
+
         var programs = new Map();
         var textures = new Map();
 
@@ -623,6 +630,8 @@
         var env = {
             time: 0, dt: 0, force: 0, activity: 0, aspect: 1, ratio: 1,
             px: 0, py: 0, pullX: 0, pullY: 0, mouseX: 0.5, mouseY: 0.5,
+            colors: null, inWin: false, rawX: 0.5, rawY: 0.5,
+            ctx: null, w: 0, h: 0, dpr: 1,
             state: null, drops: null, leaves: null, loc: null, set: null
         };
         function envSet(name, v) {
@@ -639,12 +648,15 @@
         function render(dt) {
             var scene = currentScene;
             if (!scene) return;
-            var prog;
-            try {
-                prog = getProgram(scene);
-            } catch (err) {
-                warn('[' + scene.id + '] ' + err.message);
-                return;
+            var is2d = scene.kind === '2d';
+            var prog = null;
+            if (!is2d) {
+                try {
+                    prog = getProgram(scene);
+                } catch (err) {
+                    warn('[' + scene.id + '] ' + err.message);
+                    return;
+                }
             }
             var aspect = cssW / Math.max(cssH, 1);
 
@@ -693,9 +705,33 @@
             env.pullY = pst.vy;
             env.mouseX = ptr.x;
             env.mouseY = ptr.y;
-            env.loc = prog.loc;
+            env.colors = colorsNow;
+            env.inWin = ptr.inWin;
+            env.rawX = ptr.tx;
+            env.rawY = ptr.ty;
+            env.loc = prog ? prog.loc : null;
             if (!sceneStates.has(scene.id)) sceneStates.set(scene.id, {});
             env.state = sceneStates.get(scene.id);
+
+            /* 2D 场景：在叠加画布上按 CSS 像素直接绘制（Canvas2D 复刻效果） */
+            if (is2d) {
+                var dpr2 = Math.min(window.devicePixelRatio || 1, 2);
+                var bw2 = Math.max(1, Math.round(cssW * dpr2));
+                var bh2 = Math.max(1, Math.round(cssH * dpr2));
+                if (layer2d.width !== bw2 || layer2d.height !== bh2) {
+                    layer2d.width = bw2;
+                    layer2d.height = bh2;
+                }
+                if (layer2d.style.display !== 'block') layer2d.style.display = 'block';
+                env.ctx = ctx2d;
+                env.w = cssW;
+                env.h = cssH;
+                env.dpr = dpr2;
+                if (scene.step) scene.step(env);
+                if (scene.draw2d) scene.draw2d(env);
+                return;
+            }
+            if (layer2d.style.display !== 'none') layer2d.style.display = 'none';
 
             if (scene.sim === 'ink') {
                 InkSim.step(dt, time, ptr, ptrJump, pst, pressed);
@@ -804,11 +840,13 @@
            与主背景共用同一份场景定义而不改动其中的高清贴图字段。 */
         function startScene(scene, colors) {
             if (!scene) return false;
-            try {
-                getProgram(scene);
-            } catch (err) {
-                warn('[' + sceneId + '] ' + err.message);
-                return false;
+            if (scene.kind !== '2d') {
+                try {
+                    getProgram(scene);
+                } catch (err) {
+                    warn('[' + scene.id + '] ' + err.message);
+                    return false;
+                }
             }
             stop();
             currentScene = scene;
@@ -846,6 +884,7 @@
             running = false;
             if (rafId) cancelAnimationFrame(rafId);
             rafId = 0;
+            if (layer2d && layer2d.style.display !== 'none') layer2d.style.display = 'none';
         }
 
         function setColors(colors, snap) {

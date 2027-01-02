@@ -1,5 +1,10 @@
+/* ==========================================================================
+ * Bg-Lab 场景合集（合并自 BGLAB 源代码/js/scenes.js 与 js/scenes-extra.js）
+ * 26 套，按分类 天体 → 风景 → 材质 → 几何 排列，编号随数组顺序为 01-26。
+ * ========================================================================== */
+
 Stdout: /* ==========================================================================
- * Bg-Lab · WebGL 动态背景图鉴 —— 23 套着色器场景
+ * Bg-Lab · WebGL 动态背景图鉴 —— 21 套着色器场景
  *
  * 每个场景：{ id, name, en, desc, tags, colors, palettes, fragment, particles?, step?(env) }
  *   - colors：着色器中与配色对应的 vec4 uniform 名（顺序与 palettes[].colors 对齐）
@@ -103,7 +108,7 @@ vec3 starField(vec3 d, float t, float density) {
 `;
 
   /* ======================================================================
-   * 01 · 极光 AURORA（移植自 webgl-bg.js，幕布 + 湖面倒影 + 星空）
+   * 05 · 极光 AURORA（移植自 webgl-bg.js，幕布 + 湖面倒影 + 星空）
    * ==================================================================== */
 
   const AURORA_FRAG = HEAD + `
@@ -213,7 +218,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 02 · 星云 NEBULA（域扭曲 fbm 云气 + 暗尘带 + 星点）
+   * 06 · 星云 NEBULA（域扭曲 fbm 云气 + 暗尘带 + 星点）
    * ==================================================================== */
 
   const NEBULA_FRAG = HEAD + `
@@ -282,7 +287,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 03 · 月夜 MOON（移植自 webgl-bg.js，月轮 + 远山 + 水面倒影 + 涟漪）
+   * 07 · 月夜 MOON（移植自 webgl-bg.js，月轮 + 远山 + 水面倒影 + 涟漪）
    * ==================================================================== */
 
   const MOON_FRAG = HEAD + `
@@ -455,7 +460,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 04 · 熔岩 LAVA（动态 Voronoi 裂隙 + 流动热浪）
+   * 09 · 熔岩 LAVA（动态 Voronoi 裂隙 + 流动热浪）
    * ==================================================================== */
 
   const LAVA_FRAG = HEAD + `
@@ -521,7 +526,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 05 · 深海 OCEAN（焦散光网 + 水面波光 + 丁达尔光柱 + 浮游微粒）
+   * 10 · 深海 OCEAN（焦散光网 + 水面波光 + 丁达尔光柱 + 浮游微粒）
    * ==================================================================== */
 
   const OCEAN_FRAG = HEAD + `
@@ -588,162 +593,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 06 · 波纹 RIPPLE（移植自 webgl-bg.js，泳池水色 + 焦散 + 水滴 + 叶片）
-   * ==================================================================== */
-
-  const RIPPLE_FRAG = HEAD + `
-uniform float uBass;
-uniform vec4 uDeep;
-uniform vec4 uA;
-uniform vec4 uB;
-uniform vec4 uC;
-uniform vec4 uDrops[8];
-uniform vec4 uLeaves[6];
-` + NOISE + `
-const float life = 3.4;
-
-float reach(float age) { return 0.34 * (1.0 - exp(-0.7 * age)); }
-vec2 dropAt(vec4 dr, float aspect) { return vec2(dr.x * aspect, 0.08 + 0.84 * dr.y); }
-vec2 leaf(vec2 p, vec4 lf, float aspect, float soft) {
-  if (lf.w <= 0.0) return vec2(0.0);
-  vec2 rel = p - vec2(lf.x * aspect, lf.y);
-  vec2 l = vec2(rel.x * cos(lf.z) + rel.y * sin(lf.z), rel.y * cos(lf.z) - rel.x * sin(lf.z)) / lf.w;
-  float wide = 0.34 * (1.0 - l.x * l.x);
-  return vec2(smoothstep(0.0, soft / lf.w, wide - abs(l.y)), l.y / 0.34);
-}
-vec2 spot(vec2 g, float t) {
-  vec2 h = vec2(hash21(g), hash21(g + vec2(17.3, 5.1)));
-  return 0.5 + 0.36 * sin(t * 0.45 + 6.2831853 * h);
-}
-float net(vec2 x, float t) {
-  vec2 n = floor(x);
-  vec2 f = fract(x);
-  vec2 mg = vec2(0.0);
-  vec2 mr = vec2(0.0);
-  float md = 8.0;
-  for (int j = 0; j < 3; j++) {
-    for (int i = 0; i < 3; i++) {
-      vec2 g = vec2(float(i) - 1.0, float(j) - 1.0);
-      vec2 r = g + spot(n + g, t) - f;
-      float d = dot(r, r);
-      if (d < md) { md = d; mr = r; mg = g; }
-    }
-  }
-  md = 8.0;
-  for (int j = 0; j < 3; j++) {
-    for (int i = 0; i < 3; i++) {
-      vec2 g = mg + vec2(float(i) - 1.0, float(j) - 1.0);
-      vec2 r = g + spot(n + g, t) - f;
-      if (dot(mr - r, mr - r) > 0.00001) md = min(md, dot(0.5 * (mr + r), normalize(r - mr)));
-    }
-  }
-  return md;
-}
-
-void main() {
-  vec2 size = uRes;
-  vec2 pos = vec2(vUv.x, 1.0 - vUv.y) * size;
-  vec2 uv = pos / size;
-  float aspect = size.x / size.y;
-  vec2 p = vec2(uv.x * aspect, uv.y);
-  float t = uTime;
-
-  vec2 bend = vec2(0.0);
-  float wash = 0.0;
-  for (int i = 0; i < 8; i++) {
-    vec4 dr = uDrops[i];
-    float age = t - dr.z;
-    if (dr.w > 0.0 && age > 0.0 && age < life) {
-      vec2 off = p - dropAt(dr, aspect);
-      float d = length(off);
-      float u = d - reach(age);
-      float env = exp(-u * u / 0.0012) * dr.w * (1.0 - age / life);
-      bend += off / max(d, 0.0001) * (sin(u * 110.0) * env * 0.012);
-      wash += env * smoothstep(0.0, 0.3, age);
-    }
-  }
-  float v = 0.5 + 0.25 * sin(p.x * 3.1 + t * 0.07 + 1.3 * sin(p.y * 2.3 - t * 0.05)) + 0.25 * sin(p.y * 3.7 - t * 0.06 + 1.1 * sin(p.x * 2.9 + t * 0.04));
-  v += 0.3 * (0.5 - 0.5 * (uv.x + uv.y)) + 0.05 * uBass;
-  float e = 2.2 / size.y;
-  vec3 water = uDeep.rgb;
-  water = mix(water, uA.rgb, smoothstep(-e, e, v - 0.56));
-  water = mix(water, uB.rgb, smoothstep(-e, e, v - 0.8));
-  water = mix(water, uB.rgb, min(0.3 * wash, 0.4));
-  for (int n = 0; n < 6; n++) {
-    vec2 lf = leaf(p + bend - vec2(0.012, 0.018), uLeaves[n], aspect, 5.0 / size.y);
-    water = mix(water, uDeep.rgb * 0.76, 0.5 * lf.x);
-  }
-  water += grain(pos);
-
-  float thick = max(1.0, size.y / 820.0);
-  vec3 col = vec3(0.0);
-  float al = 0.0;
-  float ring = 0.0;
-  vec2 ringBend = vec2(0.0);
-  for (int i = 0; i < 8; i++) {
-    vec4 dr = uDrops[i];
-    float age = t - dr.z;
-    if (dr.w > 0.0 && age > 0.0 && age < life) {
-      vec2 off = p - dropAt(dr, aspect);
-      float d = length(off);
-      float r = reach(age);
-      float u = d - r;
-      ringBend += off / max(d, 0.0001) * (sin(u * 110.0) * exp(-u * u / 0.0012) * dr.w * (1.0 - age / life) * 0.012);
-      float left = 1.0 - age / life;
-      float fade = min(dr.w * 1.2, 1.0) * pow(left, 1.5);
-      float w = thick * (1.9 - 1.1 * age / life);
-      for (int k = 0; k < 3; k++) {
-        float n = float(k);
-        float rr = r * (1.0 - 0.28 * n);
-        float far = abs(d - rr) * size.y;
-        float wk = w * (1.0 - 0.22 * n);
-        float show = smoothstep(0.012, 0.03, rr) * (1.0 - 0.33 * n);
-        ring = max(ring, (1.0 - smoothstep(wk - 0.7, wk + 0.7, far)) * fade * show);
-      }
-    }
-  }
-  vec2 sway = vec2(sin(p.y * 6.3 + t * 0.31) + 0.45 * sin(p.y * 15.0 + p.x * 4.0 - t * 0.42), cos(p.x * 5.7 - t * 0.27) + 0.45 * cos(p.x * 14.0 + p.y * 5.0 + t * 0.37));
-  vec2 q = (p + ringBend + 0.04 * sway) * 3.6;
-  float netDist = net(q, t) / 3.6 * size.y;
-  float netW = 0.0022 * size.y * (0.75 + 0.6 * smoothstep(-0.6, 0.8, sin(q.x * 1.3 + q.y * 0.9 + t * 0.2)));
-  float web = (1.0 - smoothstep(netW - 0.7, netW + 0.7, netDist)) * (0.36 + 0.3 * uBass);
-  col = uC.rgb * web;
-  al = web;
-  col = col * (1.0 - ring) + uC.rgb * ring;
-  al = al * (1.0 - ring) + ring;
-
-  float cell = size.y / 3.3;
-  vec2 sp = pos / cell;
-  vec2 id = floor(sp);
-  float h = hash21(id + vec2(3.7, 9.1));
-  if (h < 0.62) {
-    float h2 = hash21(id + vec2(8.3, 1.9));
-    vec2 at = vec2(hash21(id + vec2(1.3, 2.9)), hash21(id + vec2(6.1, 4.3))) * 0.6 + 0.2;
-    float tw = pow(max(sin(t * (0.5 + 0.7 * h2) + h * 60.0), 0.0), 5.0);
-    float rad = (0.015 + 0.016 * h2) * size.y * (0.4 + 0.6 * tw) * (0.9 + 0.3 * uBass);
-    vec2 rel = abs((fract(sp) - at) * cell) / rad;
-    float star = pow(rel.x, 0.55) + pow(rel.y, 0.55);
-    float m = (1.0 - smoothstep(0.9, 1.0, star)) * smoothstep(0.0, 0.25, tw);
-    col = col * (1.0 - m) + vec3(1.0) * m;
-    al = al * (1.0 - m) + m;
-  }
-
-  for (int k = 0; k < 6; k++) {
-    vec2 lf = leaf(p, uLeaves[k], aspect, 1.4 / size.y);
-    if (lf.x > 0.0) {
-      vec3 green = mix(vec3(0.62, 0.82, 0.36), vec3(0.8, 0.92, 0.46), step(0.0, lf.y));
-      green = mix(vec3(0.5, 0.72, 0.3), green, smoothstep(0.03, 0.09, abs(lf.y)));
-      col = col * (1.0 - lf.x) + green * lf.x;
-      al = al * (1.0 - lf.x) + lf.x;
-    }
-  }
-  vec3 outC = water * (1.0 - al) + col;
-  gl_FragColor = vec4(clamp(outC, 0.0, 1.0), 1.0);
-}
-`;
-
-  /* ======================================================================
-   * 07 · 丝绸 SILK（移植自 webgl-bg.js，梯度噪声折叠 + 法线高光 + 指针搅动）
+   * 11 · 丝绸 SILK（移植自 webgl-bg.js，梯度噪声折叠 + 法线高光 + 指针搅动）
    * ==================================================================== */
 
   const SILK_FRAG = HEAD + `
@@ -832,7 +682,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 08 · 烟雾 FOG（移植自 webgl-bg.js，fbm + 域扭曲 + 上升浮尘）
+   * 12 · 烟雾 FOG（移植自 webgl-bg.js，fbm + 域扭曲 + 上升浮尘）
    * ==================================================================== */
 
   const FOG_FRAG = HEAD + `
@@ -870,73 +720,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 09 · 浮光 BOKEH（暗场散景光斑 + 漂浮微尘）
-   * ==================================================================== */
-
-  const BOKEH_FRAG = HEAD + `
-uniform vec4 uDeep;
-uniform vec4 uA;
-uniform vec4 uB;
-uniform vec4 uC;
-uniform vec4 uD;
-` + NOISE + `
-void main() {
-  float aspect = uRes.x / uRes.y;
-  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0);
-  vec2 m = (uMouse - 0.5) * vec2(aspect, 1.0);
-  float t = uTime;
-  vec3 col = uDeep.rgb * (0.75 + 0.5 * (1.0 - length(p) * 0.7));
-  vec2 g0 = p - vec2(0.2, 0.1);
-  col += uA.rgb * 0.07 * exp(-dot(g0, g0) * 2.0);
-
-  for (int i = 0; i < 10; i++) {
-    float fi = float(i);
-    float h1 = hash11(fi * 1.37 + 0.5);
-    float h2 = hash11(fi * 2.91 + 3.7);
-    float h3 = hash11(fi * 5.13 + 9.1);
-    float sp1 = 0.028 + 0.042 * h1;
-    float sp2 = 0.024 + 0.036 * h2;
-    vec2 c = vec2(
-      sin(t * sp1 + h1 * 6.2831) * (0.35 + 0.45 * h2) + (h3 - 0.5) * 0.5,
-      cos(t * sp2 + h2 * 6.2831) * (0.25 + 0.3 * h3) + (h1 - 0.5) * 0.3
-    );
-    // 缓慢的呼吸式漂移，让光斑像悬浮在空气里
-    c += vec2(sin(t * 0.11 + fi * 1.7), cos(t * 0.09 + fi * 2.3)) * 0.045;
-    c -= m * (0.05 + 0.12 * h3);
-    float rad = 0.07 + 0.15 * h3 * h3;
-    float d = length(p - c);
-    float body = smoothstep(rad, rad * 0.8, d);
-    float rim = smoothstep(rad, rad * 0.95, d) * (1.0 - smoothstep(rad * 0.95, rad * 0.74, d));
-    float inner = exp(-d * d / (rad * rad * 1.1)) * 0.16;
-    float halo = exp(-d * d / (rad * rad * 3.8)) * 0.28;
-    float bloom = exp(-d / (rad * 3.1)) * 0.07;
-    vec3 cc = uA.rgb;
-    if (i == 1 || i == 5) cc = uB.rgb;
-    else if (i == 2 || i == 6) cc = uC.rgb;
-    else if (i == 3 || i == 8) cc = uD.rgb;
-    float dep = 0.35 + 0.65 * h2;
-    float flick = 0.84 + 0.16 * sin(t * (0.4 + h1 * 0.8) + h3 * 30.0);
-    col += cc * (body * 0.26 + rim * 0.4 + inner + halo + bloom) * dep * flick * (1.0 + 0.25 * uForce);
-  }
-
-  // 微尘
-  vec2 g = p * 46.0;
-  g.y += t * 0.22;
-  vec2 id = floor(g);
-  vec2 f = fract(g) - 0.5;
-  float h = hash21(id + 2.1);
-  vec2 at = (hash22(id + 6.3) - 0.5) * 0.6;
-  float tw = 0.5 + 0.5 * sin(t * (0.45 + 1.1 * h) + h * 50.0);
-  col += vec3(1.0, 0.95, 0.85) * smoothstep(0.09, 0.0, length(f - at)) * step(0.82, h) * tw * 0.5;
-
-  col *= 1.0 - 0.5 * dot(vUv - 0.5, vUv - 0.5);
-  col += grain(vUv * uRes) * 1.5;
-  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-}
-`;
-
-  /* ======================================================================
-   * 10 · 万花筒 KALEIDO（六重镜像折叠 fbm）
+   * 13 · 万花筒 KALEIDO（六重镜像折叠 fbm）
    * ==================================================================== */
 
   const KALEIDO_FRAG = HEAD + `
@@ -980,7 +764,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 11 · 水墨 INK（宣纸 + 朱印底，墨为水中墨：GPU 密度场模拟 + 指针涡旋 / 注墨）
+   * 14 · 水墨 INK（宣纸 + 朱印底，墨为水中墨：GPU 密度场模拟 + 指针涡旋 / 注墨）
    * ==================================================================== */
 
   const INK_FRAG = HEAD + `
@@ -1138,7 +922,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 12 · 隐现·噪点 LATENT DITHER（移植自 webgl-bg.js，六色网格 + Bayer 抖动像素光带）
+   * 15 · 隐现·噪点 LATENT DITHER（移植自 webgl-bg.js，六色网格 + Bayer 抖动像素光带）
    * ==================================================================== */
 
   const LATENT_FRAG = HEAD + `
@@ -1250,7 +1034,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 15 · 等高线 CONTOUR（地形图：开阔起伏的有机地形 + 细灰线与加粗主线，光标处隆起为峰）
+   * 19 · 等高线 CONTOUR（地形图：开阔起伏的有机地形 + 细灰线与加粗主线，光标处隆起为峰）
    * ==================================================================== */
 
   const CONTOUR_FRAG = HEAD + `
@@ -1312,10 +1096,10 @@ void main() {
 `;
 
   /* ======================================================================
-   * 14 · 樱 SAKURA（暖光落日 + 三层纸雕山峦 + 随机飘落的樱瓣与细雪）
+   * 08 · 樱 SAKURA（云海与半沉日轮作底，三层樱瓣乘着风斜斜掠过；指针拨云、花瓣随指针偏转）
    * ==================================================================== */
 
-  const PAPER_CUT_FRAG = HEAD + `
+  const CLOUDSEA_FRAG = HEAD + `
 uniform vec4 uDeep;
 uniform vec4 uA;
 uniform vec4 uB;
@@ -1373,63 +1157,63 @@ vec4 petalLayer(vec2 p, float t, float sc, float wind, float fall, float seed, f
   }
   return vec4(accA > 0.001 ? accRgb / accA : vec3(0.0), accA);
 }
-/* 细小雪白粒子：网格抖动 + 柔和圆点 + 轻微闪烁 */
-float snowLayer(vec2 p, float t, float sc, float wind, float fall, float seed, float dens) {
-  vec2 q = p * sc + vec2(t * wind, t * fall) + vec2(seed * 3.1, seed * 7.7);
-  q.x += sin(q.y * 0.55 + t * 0.5 + seed) * 0.3;
-  q.y += sin(q.x * 0.45 + t * 0.35 + seed * 1.7) * 0.18;
-  vec2 id = floor(q);
-  vec2 f = fract(q) - 0.5;
-  float h = hash21(id + seed * 5.3);
-  if (h > dens) return 0.0;
-  vec2 at = (vec2(hash21(id + 1.3 + seed), hash21(id + 4.1 + seed)) - 0.5) * 0.66;
-  float d = length(f - at);
-  float rad = 0.036 + 0.062 * hash21(id + 2.7 + seed);
-  float tw = 0.68 + 0.32 * sin(t * (1.0 + 2.0 * h) + h * 50.0);
-  return (1.0 - smoothstep(rad * 0.3, rad, d)) * tw;
-}
 void main() {
-  float aspect = uRes.x / uRes.y;
-  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0);
-  vec2 m = (uMouse - 0.5) * vec2(aspect, 1.0);
+  float asp = uRes.x / uRes.y;
   float t = uTime;
-  float x = p.x + 0.5 * aspect;
+  vec2 uv = vUv;
+  float horizon = 0.455;
+  vec2 p = vec2((uv.x - 0.5) * asp, uv.y - horizon);
+  vec2 m = vec2((uMouse.x - 0.5) * asp, uMouse.y - horizon);
 
-  // 天空：暖橙地平线 → 深紫夜空
-  vec3 col = mix(uC.rgb, uDeep.rgb, smoothstep(0.0, 0.8, vUv.y + 0.05 * sin(p.x * 1.3)));
-  col += uC.rgb * 0.2 * exp(-vUv.y * 4.0);
-  // 落日圆盘 + 光晕（比山峦更远的一层，随指针轻微浮动）
-  vec2 sunPos = vec2(-0.2, -0.03) + m * 0.022;
-  float sd = length(p - sunPos);
-  float sun = 1.0 - smoothstep(0.15, 0.165, sd);
-  col = mix(col, mix(uB.rgb, uC.rgb, 0.35), sun * 0.92);
-  col += uC.rgb * 0.32 * exp(-sd * 3.0) + uB.rgb * 0.12 * exp(-sd * 9.0);
-  // 薄云带
-  float cl = fbm(vec2(p.x * 1.4 + t * 0.01, vUv.y * 6.0 + 1.3));
-  col += mix(uC.rgb, uB.rgb, 0.5) * smoothstep(0.55, 0.85, cl) * 0.16 * smoothstep(0.32, 0.7, vUv.y);
+  vec2 sun = vec2(m.x * 0.18 + 0.05 * sin(t * 0.045), 0.012);
+  float sd = length(p - sun);
 
-  // 三层纸雕山峦：远浅近深，整体压在画面下方约三分之一
-  for (int i = 0; i < 3; i++) {
-    float fi = float(i);
-    float baseY = -0.205 - fi * 0.10;
-    float amp = 0.034 + fi * 0.007;
-    float ridge = baseY
-      + amp * (fbm(vec2(x * (1.35 + fi * 0.42) + fi * 4.7 + t * (0.012 + fi * 0.005), fi * 2.7 + 1.0)) - 0.5) * 2.2
-      + 0.010 * sin(x * (2.2 + fi * 1.25) + fi * 1.7 + t * 0.08);
-    float shMask = smoothstep(ridge - 0.004, ridge + 0.014, p.y) * (1.0 - smoothstep(ridge + 0.024, ridge + 0.1, p.y));
-    col *= 1.0 - 0.34 * shMask * smoothstep(0.0, 2.0, fi);
-    float cover = 1.0 - smoothstep(ridge - 0.0025, ridge + 0.0025, p.y);
-    float depth = fi / 2.0;
-    vec3 lc = mix(mix(uB.rgb, uC.rgb, 0.22), uA.rgb, pow(depth, 0.78));
-    lc = mix(lc, uC.rgb, 0.22 * (1.0 - depth));
-    lc *= 0.8 + 0.3 * smoothstep(ridge - 0.09, ridge, p.y);
-    // 上缘受落日镶边
-    float rim = smoothstep(ridge - 0.022, ridge, p.y) * cover;
-    lc += mix(uB.rgb, uC.rgb, 0.45) * 0.38 * (1.0 - depth * 0.6) * rim;
-    col = mix(col, lc, cover);
-  }
+  // 天空
+  float h = clamp(uv.y / horizon, 0.0, 1.0);
+  vec3 sky = mix(uA.rgb * 0.96, uDeep.rgb, smoothstep(0.0, 0.92, h));
+  sky = mix(sky, uDeep.rgb * 0.72, smoothstep(0.55, 1.0, h));
+  float glow = exp(-sd * sd * 4.2);
+  sky += uB.rgb * glow * 0.50;
+  sky += uA.rgb * 0.45 * exp(-abs(p.y) * 14.0) * exp(-p.x * p.x * 1.2);
+  // 日轮
+  float disc = 1.0 - smoothstep(0.050, 0.064, sd);
+  sky = mix(sky, uB.rgb * 1.25 + uC.rgb * 0.15, disc * 0.92);
+  // 高空薄云
+  vec2 hq = vec2(p.x * 1.5 + t * 0.012, p.y * 5.2 + 4.0);
+  float hc = fbm(hq + 0.7 * fbm(hq * 0.7 + 2.0));
+  float hmask = smoothstep(0.50, 0.74, hc) * smoothstep(0.47, 0.585, uv.y) * (1.0 - smoothstep(0.72, 0.95, uv.y));
+  vec3 hcol = mix(uC.rgb, uB.rgb, clamp(0.35 + 0.55 * exp(-abs(p.x - sun.x) * 1.6) + 0.25 * hc, 0.0, 1.0));
+  sky = mix(sky, hcol, hmask * 0.42);
 
-  // 樱吹雪：三层花瓣斜斜掠过山峦，带轻微视差，指针拂过会跟着偏
+  vec3 col = sky;
+
+  // 云海
+  float below = max(horizon - uv.y, 0.0);
+  float z = 3.0 / (below * 4.6 + 0.08);
+  float lod = smoothstep(7.0, 22.0, z);
+  vec2 cp = vec2((uv.x - 0.5) * z * 0.55, z * 0.65 - t * 0.06);
+  vec2 q = mix(cp * 1.55, cp * 0.28, lod) + vec2(0.0, 2.3);
+  float c1 = fbm(q);
+  float c2 = fbm(q * 2.3 + vec2(3.7, 1.1));
+  float dens = c1 * 0.74 + c2 * 0.34;
+  // 指针拨开云雾
+  vec2 dp = p - m;
+  float open = exp(-dot(dp, dp) * 10.0) * (0.55 + 0.55 * uForce);
+  dens -= 0.17 * open;
+  float cov = smoothstep(0.42, 0.62, dens + 0.10 * lod);
+  float sunAmt = exp(-pow((p.x - sun.x) / 0.62, 2.0));
+  float edge = 4.0 * cov * (1.0 - cov);
+  float lit = clamp(0.22 + 0.68 * sunAmt + 0.32 * edge + 0.20 * (1.0 - smoothstep(0.42, 0.62, dens)), 0.0, 1.0);
+  vec3 ccol = mix(uC.rgb, uB.rgb, lit);
+  ccol += uA.rgb * 0.28 * sunAmt * (0.4 + 0.6 * edge);
+  ccol += uB.rgb * 0.22 * open;
+  float fog = smoothstep(10.0, 26.0, z);
+  ccol = mix(ccol, uA.rgb * 0.88, fog * 0.80);
+  ccol *= 1.0 - 0.28 * (1.0 - smoothstep(1.5, 6.0, z)) * (1.0 - cov);
+  float sea = 1.0 - smoothstep(horizon - 0.022, horizon + 0.010, uv.y);
+  col = mix(col, ccol, cov * sea);
+
+  // 樱吹雪：三层花瓣自云海上空斜斜掠过，带轻微视差，指针拂过会跟着偏
   vec4 p0 = petalLayer(p - m * 0.02, t, 11.0, 0.5, 1.2, 1.0, 0.50);
   col = mix(col, p0.rgb, p0.a);
   vec4 p1 = petalLayer(p - m * 0.04, t, 7.6, 0.85, 2.0, 2.0, 0.80);
@@ -1437,24 +1221,16 @@ void main() {
   vec4 p2 = petalLayer(p - m * 0.07, t, 5.2, 1.3, 3.1, 3.0, 0.86);
   col = mix(col, p2.rgb, p2.a);
 
-  // 细雪白粒子（三层，随风斜落）
-  float snow = snowLayer(p - m * 0.02, t, 25.0, 1.5, 3.0, 1.0, 0.50) * 0.5
-             + snowLayer(p - m * 0.045, t, 17.0, 2.3, 3.9, 2.0, 0.46) * 0.75
-             + snowLayer(p - m * 0.08, t, 11.0, 3.2, 4.6, 3.0, 0.40) * 0.9;
-  snow = clamp(snow, 0.0, 1.0);
-  col = mix(col, mix(uB.rgb, vec3(1.0), 0.85), snow * 0.9);
-  col += vec3(1.0, 0.99, 1.0) * snow * 0.06;
-
-  col *= 0.985 + 0.03 * noise(p * 42.0);
-  vec2 vc = vUv - 0.5;
-  col *= 1.0 - 0.16 * dot(vc, vc);
-  col += grain(vUv * uRes) * 1.2;
+  // 地平线亮带与暗角
+  col += uA.rgb * 0.30 * exp(-abs(uv.y - horizon) * 85.0) * exp(-p.x * p.x * 0.6);
+  col *= 1.0 - 0.30 * dot(vUv - 0.5, vUv - 0.5);
+  col += grain(vUv * uRes);
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
 
   /* ======================================================================
-   * 16 · 欧普 OP ART（方向场条纹：竖→斜→横轮转 + 局部涡卷；粗细交替 + 指针拧转）
+   * 20 · 欧普 OP ART（方向场条纹：竖→斜→横轮转 + 局部涡卷；粗细交替 + 指针拧转）
    * ==================================================================== */
 
   const OPART_FRAG = HEAD + `
@@ -1514,7 +1290,7 @@ void main() {
 }
 `;
   /* ======================================================================
-   * 17 · 磁场 FIELD（第一版单极圆族磁感线；指针是同性质的弱磁场，磁感线连成一体）
+   * 21 · 磁场 FIELD（第一版单极圆族磁感线；指针是同性质的弱磁场，磁感线连成一体）
    * ==================================================================== */
 
   const FIELD_FRAG = HEAD + `
@@ -1615,7 +1391,7 @@ void main() {
 }
 `;
   /* ======================================================================
-   * 18 · 半调 HALFTONE（双色印刷网点 + 流动密度场；深色大波点避开光标、网点更疏）
+   * 22 · 半调 HALFTONE（双色印刷网点 + 流动密度场；深色大波点避开光标、网点更疏）
    * ==================================================================== */
 
   const HALFTONE_FRAG = HEAD + `
@@ -1668,7 +1444,7 @@ void main() {
 }
 `;
   /* ======================================================================
-   * 19 · 脉络 PLEXUS（神经般弯曲连线 + 胞体光晕节点 + 节点/指针间歇传导信号脉冲）
+   * 23 · 脉络 PLEXUS（神经般弯曲连线 + 胞体光晕节点 + 节点/指针间歇传导信号脉冲）
    * ==================================================================== */
 
   const PLEXUS_FRAG = HEAD + `
@@ -1808,7 +1584,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 22 · 月相 LUNAR PHASE（深空巨月：左右拨月相，底部沉出画面）
+   * 03 · 月相 LUNAR PHASE（深空巨月：左右拨月相，底部沉出画面）
    * ==================================================================== */
 
   const LUNAR_FRAG = HEAD + `
@@ -1883,7 +1659,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 21 · 巨行星 GIANTS（上土星、下木星；两颗永远出画裁切，指针上下调占比、左右错位）
+   * 02 · 巨行星 GIANTS（上土星、下木星；两颗永远出画裁切，指针上下调占比、左右错位）
    * ==================================================================== */
 
   const GIANTS_FRAG = HEAD + `
@@ -2059,7 +1835,7 @@ void main() {
 `;
 
   /* ======================================================================
-   * 20 · 黑洞 BLACK HOLE（实时施瓦西光线步进：吸积盘 + 引力透镜 + 光子环）
+   * 01 · 黑洞 BLACK HOLE（实时施瓦西光线步进：吸积盘 + 引力透镜 + 光子环）
    *     指针 = 轨道相机：上下调俯仰（向下为俯视），左右调距离（左近右远）
    * ==================================================================== */
 
@@ -2188,15 +1964,17 @@ void main() {
   }
   // 色调映射
   col = 1.0 - exp(-col * 0.72);
-  // 轻微冷调
+  // 轻微冷调与暗角
   col = pow(max(col, 0.0), vec3(0.96));
+  vec2 vc = vUv - 0.5;
+  col *= 1.0 - 0.28 * dot(vc, vc);
   col += grain(vUv * uRes) * 1.1;
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
 
   /* ======================================================================
-   * 23 · 蓝星 BLUE PLANET（真实地球日面 / 夜灯 / 云层 + 大气散射）
+   * 04 · 蓝星 BLUE PLANET（真实地球日面 / 夜灯 / 云层 + 大气散射）
    * ==================================================================== */
 
   const BLUE_MARBLE_FRAG = HEAD + `
@@ -2263,9 +2041,452 @@ void main() {
 }
 `;
 
-  /* ---------- 第 4 轮新增（24-26）：故障 / 点阵 / 浮膜 ---------- */
+  /* ---------- 场景定义 ---------- */
 
-  const EXTRA_BASE = `
+  function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+
+  var SCENES = [
+    {
+      id: 'aurora',
+      cat: '风景',
+      name: '极光',
+      en: 'AURORA',
+      desc: '夜幕下光幕轻摆，星子悬在湖面之上，极光随指尖的搅动呼吸般明灭。',
+      tags: ['极地', '幕布', '星野'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '极夜', accent: '#45eba5', colors: ['#020711', '#2fe08c', '#27a7e8', '#c8ffe4'] },
+        { name: '紫岚', accent: '#ff7fd0', colors: ['#06041a', '#ff5fbf', '#3ce6b0', '#ffe6ff'] },
+        { name: '冰岚', accent: '#66d9ff', colors: ['#020a16', '#3fd8ff', '#5f7dff', '#e4f7ff'] },
+        { name: '绯夜', accent: '#ff7d6e', colors: ['#0a0410', '#ff4f6d', '#ff9a5c', '#ffe2cf'] }
+      ],
+      fragment: AURORA_FRAG,
+      step: function (e) {
+        e.set('uBass', clamp01(0.14 + 0.05 * Math.sin(e.time * 0.27) + 0.55 * e.force));
+      }
+    },
+    {
+      id: 'nebula',
+      cat: '风景',
+      name: '星云',
+      en: 'NEBULA',
+      desc: '气体与尘埃在引力里缓慢翻涌，紫与粉的光晕深处藏着刚刚诞生的星。',
+      tags: ['深空', '流体', '星尘'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '紫星云', accent: '#b18cff', colors: ['#05030f', '#5b2be0', '#e03a8a', '#3ab7ff'] },
+        { name: '猎户座', accent: '#8fa8ff', colors: ['#04060f', '#2f5fd0', '#c93a6e', '#ffd9a0'] },
+        { name: '玫瑰', accent: '#ff7aa2', colors: ['#0b0309', '#c81e5c', '#ff6f91', '#ffe0ea'] },
+        { name: '翡翠', accent: '#4fe0b4', colors: ['#020a09', '#0e7d66', '#2fd6a4', '#ffe6a0'] },
+        { name: '马头', accent: '#ff7a4d', colors: ['#07030a', '#6a1b2e', '#e04a2e', '#ffc78a'] }
+      ],
+      fragment: NEBULA_FRAG
+    },
+    {
+      id: 'moon',
+      cat: '风景',
+      name: '月夜',
+      en: 'MOON',
+      desc: '月轮悬于薄云与水雾之上，远山沉睡，涟漪把碎银一层层推近岸边。',
+      tags: ['夜色', '倒影', '涟漪'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '霜月', accent: '#8fb4ff', colors: ['#040918', '#3f6fe0', '#7fa8ff', '#fff3d6'] },
+        { name: '赤月', accent: '#ff7a5c', colors: ['#0d0406', '#d8462e', '#ff7d55', '#ffe2c4'] },
+        { name: '鎏金', accent: '#ffc56b', colors: ['#070a14', '#d99442', '#ffcc7a', '#fff7e4'] },
+        { name: '青瓷', accent: '#66d8c4', colors: ['#03100f', '#2aa898', '#8fe0d0', '#f2fffa'] },
+        { name: '樱夜', accent: '#ff8fbb', colors: ['#0c0616', '#c050a8', '#ff9dc0', '#fff0f6'] }
+      ],
+      fragment: MOON_FRAG,
+      particles: 'moon',
+      step: function (e) {
+        e.set('uBass', clamp01(0.12 + 0.05 * Math.sin(e.time * 0.3) + 0.5 * e.force));
+        e.set('uDrops', e.drops);
+      }
+    },
+    {
+      id: 'lava',
+      cat: '材质',
+      name: '熔岩',
+      en: 'LAVA',
+      desc: '黑色玄武岩壳被缓慢撕裂，裂隙之下是流动的橙金色岩浆与心跳般的脉动。',
+      tags: ['地心', '裂隙', '热浪'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '熔金', accent: '#ff8a3d', colors: ['#0d0504', '#ff4d00', '#ffd24a', '#3a1208'] },
+        { name: '蓝焰', accent: '#5fc8ff', colors: ['#03060d', '#1f7dff', '#9ff0ff', '#0e1a2c'] },
+        { name: '碧焰', accent: '#4fe08e', colors: ['#040a06', '#19c26b', '#e8ff8a', '#0e2016'] },
+        { name: '血珀', accent: '#ff5a3d', colors: ['#0c0303', '#e02a1e', '#ff9a3c', '#33100e'] }
+      ],
+      fragment: LAVA_FRAG
+    },
+    {
+      id: 'ocean',
+      cat: '材质',
+      name: '深海',
+      en: 'OCEAN',
+      desc: '光从水面碎成摇曳的焦散落在渐深的蓝里，丁达尔光柱穿过悬浮的微尘。',
+      tags: ['水下', '焦散', '光柱'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '深海', accent: '#4fd6e8', colors: ['#01101f', '#0a4a6b', '#1686a8', '#c8fbff'] },
+        { name: '碧湾', accent: '#4fe0cc', colors: ['#02201d', '#0a7d78', '#27c8b0', '#e8fff6'] },
+        { name: '暮紫', accent: '#8f9bff', colors: ['#080a24', '#2a2f80', '#6a78e0', '#ffdff0'] },
+        { name: '珊瑚', accent: '#ff9a55', colors: ['#140806', '#5a2414', '#c25a2a', '#ffe2a8'] },
+        { name: '翡翠湖', accent: '#3fd090', colors: ['#02140e', '#0a4a30', '#1f9a6a', '#dcffe8'] }
+      ],
+      fragment: OCEAN_FRAG
+    },
+    {
+      id: 'silk',
+      cat: '材质',
+      name: '丝绸',
+      en: 'SILK',
+      desc: '层层叠叠的绸面在暗处翻折，金属光泽随褶皱滑动，鼠标轻搅便漾开一片。',
+      tags: ['绸缎', '褶皱', '流动'],
+      colors: ['uDeep', 'uC1', 'uC2', 'uC3', 'uC4'],
+      palettes: [
+        { name: '暮金', accent: '#f0c07a', colors: ['#1a0b10', '#6b2a24', '#d98a3a', '#e2555f', '#ffd9a0'] },
+        { name: '青金', accent: '#58c7e0', colors: ['#04171e', '#0d5563', '#b97a2c', '#df6a8b', '#58b7d8'] },
+        { name: '霜蓝', accent: '#9fc4f0', colors: ['#081426', '#1f3c6e', '#4b7bb5', '#8fb6e8', '#d8ecff'] },
+        { name: '松绿', accent: '#9fe0a8', colors: ['#06170f', '#15553a', '#a38b2c', '#d96f5a', '#a8e6b0'] },
+        { name: '紫夜', accent: '#c48aff', colors: ['#120a24', '#3a2470', '#a35cff', '#ff5fa2', '#ffe1a8'] }
+      ],
+      fragment: SILK_FRAG,
+      step: function (e) {
+        e.set('uBass', 0);
+        e.set('uHigh', 0.35 + 0.45 * e.force);
+        e.set('uPointer', [e.px, e.py, e.force, 0]);
+        e.set('uPull', [e.pullX, e.pullY]);
+      }
+    },
+    {
+      id: 'fog',
+      cat: '材质',
+      name: '烟雾',
+      en: 'FOG',
+      desc: '浓淡不一的雾团自下而上缓慢升腾，浮尘在光里明灭，像尚未显影的画面。',
+      tags: ['雾气', '噪波', '浮尘'],
+      colors: ['uDeep', 'uFog'],
+      palettes: [
+        { name: '夜雾', accent: '#8b9cff', colors: ['#050814', '#6b7cf0'] },
+        { name: '晨霭', accent: '#b8cce0', colors: ['#0c121c', '#9fb4cc'] },
+        { name: '松岚', accent: '#5fe0b0', colors: ['#03110d', '#3fbf94'] },
+        { name: '暮霭', accent: '#e08ab8', colors: ['#140a16', '#c06a9a'] },
+        { name: '赤岚', accent: '#e09a66', colors: ['#140a06', '#c07a4a'] }
+      ],
+      fragment: FOG_FRAG,
+      step: function (e) {
+        e.set('uBass', clamp01(0.12 + 0.05 * Math.sin(e.time * 0.27) + 0.55 * e.force));
+      }
+    },
+    {
+      id: 'kaleido',
+      cat: '材质',
+      name: '万花筒',
+      en: 'KALEIDO',
+      desc: '六重镜像把流动的色彩折叠成不断旋转的宝石花纹，每一次呼吸都换一颗。',
+      tags: ['对称', '镜像', '宝石'],
+      colors: ['uDeep', 'uA', 'uB', 'uC', 'uD'],
+      palettes: [
+        { name: '红宝', accent: '#ffd166', colors: ['#08031a', '#ff2f7e', '#2ee6ff', '#ffd166', '#ffe9c4'] },
+        { name: '祖母绿', accent: '#4fe0a8', colors: ['#02120d', '#12b886', '#8fe388', '#ffd166', '#f4ffe0'] },
+        { name: '紫水晶', accent: '#b48aff', colors: ['#0a0420', '#8a5cff', '#ff6ad5', '#ffe1a8', '#f3e9ff'] },
+        { name: '蓝宝石', accent: '#5fa0ff', colors: ['#020a1e', '#2f6bff', '#2ee6ff', '#9ff0ff', '#eaf6ff'] },
+        { name: '琥珀', accent: '#ffb066', colors: ['#140606', '#ff6a3d', '#ffb347', '#ffe9a8', '#fff6e6'] }
+      ],
+      fragment: KALEIDO_FRAG
+    },
+    {
+      id: 'ink',
+      cat: '材质',
+      name: '水墨',
+      en: 'INK',
+      desc: '宣纸为底、朱印落款，墨在水中缓缓晕成游丝；轻移鼠标搅起涡流，按住拖拽便落笔成迹。',
+      tags: ['水中墨', '宣纸', '朱印'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '宣纸', accent: '#e0704f', light: true, colors: ['#ece5d6', '#16181c', '#8d8a84', '#b63a2b'] },
+        { name: '绢本', accent: '#c86a3a', light: true, colors: ['#e6d6b8', '#2a1c10', '#a08862', '#9c3a22'] },
+        { name: '青花', accent: '#4f86c6', light: true, colors: ['#eef1f4', '#122a4a', '#8aa0b8', '#b63a2b'] },
+        { name: '松烟', accent: '#4f9a8a', light: true, colors: ['#e4e8de', '#14241c', '#7d9488', '#b5452e'] },
+        { name: '夜宣', accent: '#e8704f', light: false, colors: ['#15171c', '#f0ede4', '#8b8e96', '#e0533a'] }
+      ],
+      fragment: INK_FRAG,
+      sim: 'ink',
+      simFragment: INK_SIM_FRAG
+    },
+    {
+      id: 'latent',
+      cat: '材质',
+      name: '隐现·噪点',
+      en: 'LATENT DITHER',
+      desc: '六色网格在暗场里缓慢游移，光带化作噪点扫过画面，像信号在深处忽明忽暗。',
+      tags: ['像素', '抖动', '噪点'],
+      colors: ['uBg', 'uBack', 'uFront', 'uC0', 'uC1', 'uC2', 'uC3', 'uC4', 'uC5'],
+      palettes: [
+        { name: '夜航', accent: '#7c8cff', colors: ['#050817', '#0e1740', '#4f6bff', '#2f46c8', '#7a5cff', '#18a6c9', '#e070f0', '#f59e0b', '#f472b6'] },
+        { name: '极光', accent: '#4fe0c0', colors: ['#030a12', '#0a2230', '#4fe0c0', '#1fb58a', '#2f8fd0', '#6a5fe0', '#d85fa8', '#e0b84a', '#35c8c0'] },
+        { name: '落日', accent: '#ff8a5c', colors: ['#0b0612', '#2a1228', '#ff8a5c', '#ff7a4a', '#e0457a', '#a85ce0', '#4f6fe0', '#ffc85a', '#ff5a6a'] },
+        { name: '苔原', accent: '#6fe0a8', colors: ['#04100c', '#0c2a1e', '#7fe0a0', '#3fb87a', '#8fd45a', '#2f8f8a', '#e0b84a', '#5a9fe0', '#d86a5a'] },
+        { name: '蓝晒', accent: '#7fb8ff', colors: ['#030918', '#0a1a3a', '#8fc4ff', '#3a6fe0', '#5fa0ff', '#2f8fd8', '#8f7aff', '#4fd0e0', '#c8dcff'] }
+      ],
+      fragment: LATENT_FRAG,
+      step: function (e) {
+        const t = e.time;
+        e.set('uTime', t * 0.16);
+        e.set('uMeshTime', t * 0.4);
+        e.set('uMeshZoom', 1.03);
+        e.set('uDistortion', 0.95);
+        e.set('uSwirl', 0.2);
+        e.set('uSat', 1.1);
+        e.set('uBri', 1.0);
+        e.set('uPx', 2.4);
+        e.set('uSmooth', 0);
+        e.set('uScale', e.ratio);
+        e.set('uGrainZoom', 1.02);
+        e.set('uOpacity', 0.62);
+        e.set('uOver', 0.35);
+      }
+    },
+    {
+      id: 'latentsoft',
+      cat: '材质',
+      name: '隐现·柔光',
+      en: 'LATENT SOFT',
+      desc: '同一张六色网格换上柔光，噪点退场，只剩呼吸般的明暗起伏。',
+      tags: ['柔光', '渐变', '网格'],
+      colors: ['uBg', 'uBack', 'uFront', 'uC0', 'uC1', 'uC2', 'uC3', 'uC4', 'uC5'],
+      palettes: [
+        { name: '柔粉', accent: '#c49bff', colors: ['#0a0618', '#1a1038', '#ff7ac8', '#6d5dfc', '#b06bff', '#ff5c8a', '#f59e0b', '#22c8c8', '#3b6bff'] },
+        { name: '晨光', accent: '#ffc9a0', colors: ['#0a0c18', '#1a2040', '#ffd9c0', '#ff9e8a', '#ffc46b', '#ffe6a8', '#9fd8e8', '#c8a8f0', '#ff8fb8'] },
+        { name: '青柠', accent: '#7fe6d0', colors: ['#04120f', '#0c2a2c', '#9fffe0', '#3fd8b0', '#5fc8ff', '#a8f08a', '#ffe08a', '#3f8fe0', '#ff9f7a'] },
+        { name: '珊瑚', accent: '#ff9a8a', colors: ['#10070c', '#2a1220', '#ffb0a0', '#ff6f6a', '#ffa24a', '#ffd08a', '#e05a9a', '#8a6fe0', '#4fb8d8'] }
+      ],
+      fragment: LATENT_FRAG,
+      step: function (e) {
+        const t = e.time;
+        e.set('uTime', t * 0.14);
+        e.set('uMeshTime', t * 0.34);
+        e.set('uMeshZoom', 1.035);
+        e.set('uDistortion', 0.9);
+        e.set('uSwirl', 0.15);
+        e.set('uSat', 1.12);
+        e.set('uBri', 1.0);
+        e.set('uPx', 2.4);
+        e.set('uSmooth', 1);
+        e.set('uScale', e.ratio);
+        e.set('uGrainZoom', 1.03);
+        e.set('uOpacity', 0.72);
+        e.set('uOver', 0.28);
+      }
+    },
+    {
+      id: 'sakura',
+      cat: '风景',
+      name: '樱',
+      en: 'SAKURA',
+      desc: '天际烧着一线暖光，层叠的云浪铺向远处的日轮，粉色樱瓣乘着风自云海上方斜斜掠过；指针探入云中，雾气向两旁让出一片光，花瓣也跟着偏了偏。',
+      tags: ['樱花', '云海', '花瓣'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '朝霞', accent: '#ff9a6b', colors: ['#16244f', '#ff8a5c', '#ffe0c4', '#5a6aa0'] },
+        { name: '破晓', accent: '#ffd27a', colors: ['#1b2f5e', '#ffcf7a', '#fff6e2', '#6d7fb5'] },
+        { name: '暮紫', accent: '#c88cff', colors: ['#120d33', '#ff6fa8', '#e8c8ff', '#4a3a80'] },
+        { name: '冰海', accent: '#7fe6f0', colors: ['#031a2e', '#66d8e8', '#e8ffff', '#1f4a6a'] }
+      ],
+      fragment: CLOUDSEA_FRAG
+    },
+    {
+      id: 'contour',
+      cat: '几何',
+      name: '等高线',
+      en: 'CONTOUR',
+      desc: '一整幅缓缓流动的地形图，细灰线密密铺开；鼠标停在哪里，那里便隆起成最高峰。',
+      tags: ['等高线', '地形图', '极简'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '白纸', accent: '#5f8fa8', light: true, colors: ['#f7f6f3', '#141619', '#8f959b', '#ecebe6'] },
+        { name: '墨黑', accent: '#d8dde3', light: false, colors: ['#07090b', '#f4f3ef', '#484d54', '#111417'] },
+        { name: '米黄', accent: '#b08a52', light: true, colors: ['#f2e9d8', '#2a2018', '#a3947c', '#e6d9bf'] },
+        { name: '蓝图', accent: '#6fb0e8', light: false, colors: ['#0d2742', '#dbeaff', '#5f8fc4', '#123a5c'] }
+      ],
+      fragment: CONTOUR_FRAG
+    },
+    {
+      id: 'opart',
+      cat: '几何',
+      name: '欧普',
+      en: 'OP ART',
+      desc: '黑白条纹忽粗忽细、游走扭曲，时而竖直、时而横流，像一幅会呼吸的视错觉。',
+      tags: ['视错觉', '条纹', '黑白'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '黑白', accent: '#f2efe6', light: true, colors: ['#f2f1ec', '#111214', '#c9c8c2', '#e6e4dd'] },
+        { name: '朱砂', accent: '#e0785a', light: true, colors: ['#f5e8d7', '#2a0f0c', '#d9a08c', '#efe0cc'] },
+        { name: '靛蓝', accent: '#6f9fe0', light: true, colors: ['#e9f0f7', '#0c1a33', '#9fb7d6', '#dbe6f2'] },
+        { name: '苔绿', accent: '#8fbf6a', light: true, colors: ['#eef2e2', '#14200f', '#a9bf8f', '#dfe8cf'] }
+      ],
+      fragment: OPART_FRAG
+    },
+    {
+      id: 'field',
+      cat: '几何',
+      name: '磁场',
+      en: 'FIELD',
+      desc: '一枚炽亮的磁极居中，磁感线成圆族向外铺开；指针是另一枚更小、更弱的磁极，两团磁力线自然融成一体。',
+      tags: ['磁场', '磁力线', '脉冲'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '冷青', accent: '#62d8ff', colors: ['#05060e', '#4fd2ff', '#eaffff', '#ff8a5c'] },
+        { name: '紫电', accent: '#b18cff', colors: ['#0a0616', '#b18cff', '#f3eaff', '#ff5fa2'] },
+        { name: '熔金', accent: '#ffb85c', colors: ['#0e0703', '#ffb347', '#fff3d6', '#ff5a3c'] },
+        { name: '翡翠', accent: '#4fe0b0', colors: ['#03110d', '#3fe0a8', '#eafff6', '#ffd166'] }
+      ],
+      fragment: FIELD_FRAG
+    },
+    {
+      id: 'halftone',
+      cat: '几何',
+      name: '半调',
+      en: 'HALFTONE',
+      desc: '橙红与墨黑两层网点错位套印，密度随波场起伏；指针停在哪里，那里的波点就轻轻让开。',
+      tags: ['网点', '印刷', '双色'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '橙红', accent: '#ef6a45', light: true, colors: ['#f1ebdc', '#15161a', '#ef6a45', '#fff7e8'] },
+        { name: '蓝晒', accent: '#4f8fff', light: true, colors: ['#e9eff5', '#0f1a2a', '#2f6fed', '#f5faff'] },
+        { name: '波普', accent: '#f05a96', light: true, colors: ['#f4e9e9', '#1c1016', '#e23d7a', '#fff3f6'] },
+        { name: '苔绿', accent: '#7fbf4e', light: true, colors: ['#eef0e2', '#141a10', '#5f8f3e', '#f8fbe9'] }
+      ],
+      fragment: HALFTONE_FRAG
+    },
+    {
+      id: 'plexus',
+      cat: '几何',
+      name: '脉络',
+      en: 'PLEXUS',
+      desc: '发光节点像神经元般漂移，邻近便以细丝相连，信号沿纤维缓缓传导；指针掠过，又散开一批微光。',
+      tags: ['神经', '脉冲', '节点'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '神经蓝', accent: '#6fc8ff', colors: ['#060a18', '#46c8ff', '#e8f6ff', '#7a6bff'] },
+        { name: '洋红', accent: '#ff6fb0', colors: ['#100514', '#ff5fa2', '#ffe6f2', '#8a5cff'] },
+        { name: '翡翠', accent: '#45e6aa', colors: ['#03120e', '#35e0a1', '#e9fff4', '#ffd166'] },
+        { name: '琥珀', accent: '#ffb35c', colors: ['#120a04', '#ffab4a', '#fff1dc', '#ff5f6d'] }
+      ],
+      fragment: PLEXUS_FRAG
+    },
+    {
+      id: 'blackhole',
+      cat: '天体',
+      name: '黑洞',
+      en: 'BLACK HOLE',
+      desc: '漆黑的事件视界外，橙金吸积盘被引力折成上下两道弧光；指针上下改俯仰，左右调远近。',
+      tags: ['引力透镜', '吸积盘', '光线步进'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '金橙', accent: '#ffb066', colors: ['#03040b', '#ff9a3c', '#fff1d6', '#6f8cff'] },
+        { name: '冰蓝', accent: '#6fc0ff', colors: ['#020610', '#57b8ff', '#f2fbff', '#a66bff'] },
+        { name: '紫焰', accent: '#ff6fb8', colors: ['#07030f', '#ff5fa8', '#ffe6f2', '#5fd8ff'] },
+        { name: '翠焰', accent: '#4fe6a8', colors: ['#020c0a', '#39e0a0', '#f0fff8', '#ffd166'] }
+      ],
+      fragment: BLACKHOLE_FRAG
+    },
+    {
+      id: 'giants',
+      cat: '天体',
+      name: '巨行星',
+      en: 'GIANTS',
+      desc: '真实影像里的土星与木星从画面上下缘探出弧面，永远看不完整；指针上下改占比，左右让它们错身而过。',
+      tags: ['土星', '木星', '深空'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '经典', accent: '#e6cf9e', colors: ['#05060e', '#e6cf9e', '#d48752', '#fff4dd'] },
+        { name: '冰蓝', accent: '#a8d0f0', colors: ['#030712', '#b8d8ee', '#6f9fd0', '#f2fbff'] },
+        { name: '紫霞', accent: '#d8a8ee', colors: ['#0a0514', '#e3c2ee', '#b06ad6', '#ffeef8'] },
+        { name: '翡翠', accent: '#a8e6c0', colors: ['#04100d', '#bfe3c2', '#4fa37c', '#f0fff2'] }
+      ],
+      fragment: GIANTS_FRAG,
+      textures: { uSaturnTex: window.SATURN_TEXTURE_SRC || '', uJupiterTex: window.JUPITER_TEXTURE_SRC || '' }
+    },
+    {
+      id: 'lunar',
+      cat: '天体',
+      name: '月相',
+      en: 'LUNAR PHASE',
+      desc: '一轮放大的巨月沉在画面下缘，只露出大半个弧面；左右拨动鼠标，月相便由满而亏，静静流转。',
+      tags: ['月相', '满月', '深空'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '银月', accent: '#a9c2e8', colors: ['#04060f', '#dfe6f3', '#ffffff', '#7c9be0'] },
+        { name: '暖金', accent: '#f0d0a0', colors: ['#08060c', '#f0dcb6', '#fff8ea', '#c98a52'] },
+        { name: '青瓷', accent: '#a8d8d8', colors: ['#03090d', '#cfe2df', '#f4ffff', '#5fb0b8'] },
+        { name: '暮红', accent: '#f0a888', colors: ['#0b0508', '#f0d2c2', '#fff0e6', '#e0724e'] }
+      ],
+      fragment: LUNAR_FRAG,
+      textureUniform: 'uMoonTex',
+      textureSrc: window.MOON_TEXTURE_SRC || ''
+    },
+    {
+      id: 'bluemarble',
+      cat: '天体',
+      name: '蓝星',
+      en: 'BLUE PLANET',
+      desc: '真实地球从画面下缘探出弧面；指针上下缩放星球，左右拨动自转，居中时几乎静止，云层与城市灯火随之流转。',
+      tags: ['地球', '云层', '夜灯'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '蔚蓝', accent: '#68b8ff', colors: ['#030712', '#7cc2ff', '#2f6fd8', '#e8f6ff'] },
+        { name: '极夜', accent: '#9aa8ff', colors: ['#02040e', '#a8b6ff', '#4d5bc8', '#edf0ff'] },
+        { name: '暮金', accent: '#ffb370', colors: ['#0a060c', '#ffc088', '#d2784c', '#fff0dc'] },
+        { name: '青碧', accent: '#62e0d4', colors: ['#030c10', '#7ce8dc', '#3a9c9c', '#e6fffb'] }
+      ],
+      fragment: BLUE_MARBLE_FRAG,
+      textures: {
+        uEarthDayTex: window.EARTH_DAY_TEX_SRC || '',
+        uEarthNightTex: window.EARTH_NIGHT_TEX_SRC || '',
+        uEarthCloudsTex: window.EARTH_CLOUDS_TEX_SRC || ''
+      },
+      repeatTextures: ['uEarthDayTex', 'uEarthNightTex', 'uEarthCloudsTex'],
+      step: function (e) {
+        var st = e.state;
+        if (st.spin === undefined) st.spin = 0;
+        /* 水平位置 -> 自转角速度：中间近乎停滞，越靠两侧越快（1.7 次幂让中心更"粘"） */
+        var s = (e.mouseX - 0.5) * 2;
+        var spd = (s < 0 ? -1 : 1) * Math.pow(Math.abs(s), 1.7) * 0.26;
+        /* 积分而非直接乘 uTime：变速时经度连续，不会跳帧 */
+        st.spin = (st.spin + spd * e.dt) % 6.2831853;
+        e.set('uSpin', st.spin);
+      }
+    }
+  ];
+
+  window.SCENES = SCENES;
+})();
+
+/* ==========================================================================
+ * Bg-Lab · 扩展背景（22-26）
+ *   22 故障  23 晶点  24 浮膜  25 点阵  26 棋盘
+ * 依赖 scenes.js 先加载；由 index.html 在 scenes.js 之后引入。
+ * ========================================================================== */
+
+(function () {
+  'use strict';
+
+  var HEAD = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vUv;
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec2 uMouse;
+uniform float uForce;
+`;
+
+  var BASE = `
 float inv(float a, float b, float x) { return 1.0 - smoothstep(a, b, x); }
 float lineAt(float x, float w) { return 1.0 - smoothstep(0.0, w, abs(x)); }
 float hash11(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453123); }
@@ -2312,8 +2533,14 @@ float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec3 grain(vec2 pos) { return vec3((hash21(pos * 1.31 + vec2(0.7, 3.3)) - 0.5) * 0.014); }
 `;
 
-  /* 24 · 故障 GLITCH */
-  const GLITCH_FRAG = HEAD + EXTRA_BASE + `
+  var EXTRA = [];
+  window.BGX = { HEAD: HEAD, BASE: BASE, EXTRA: EXTRA };
+
+  /* ======================================================================
+   * 17 · 故障 GLITCH
+   * ==================================================================== */
+
+  var GLITCH_FRAG = HEAD + BASE + `
 uniform vec4 uDeep;
 uniform vec4 uA;
 uniform vec4 uB;
@@ -2353,14 +2580,11 @@ void main() {
   float bandId = floor(uv.y * 6.0 + sin(t * 0.7));
   float bandH = hash21(vec2(bandId, floor(t * 4.0)));
   float bandShift = (bandH - 0.5) * 0.09 * glitch * step(0.62, bandH);
-  float nearM = exp(-pow((uv.y - uMouse.y) * 12.0, 2.0));
-  shift += (hash21(vec2(row + 3.3, rowT + 5.1)) - 0.5) * 0.55 * nearM * (0.22 + 0.55 * uForce + 0.25 * glitch);
-
   vec2 suv = uv + vec2(shift + bandShift, 0.0);
   suv.x = fract(suv.x + 1.0);
 
   // RGB 通道错位
-  float ca = 0.004 + 0.020 * glitch + 0.024 * nearM * (0.4 + uForce);
+  float ca = 0.004 + 0.020 * glitch;
   vec2 dir = vec2(1.0, 0.14);
   vec3 col;
   col.r = baseArt(clamp(suv + dir * ca, 0.001, 0.999), t).r;
@@ -2397,6 +2621,25 @@ void main() {
   float nline = exp(-pow((fract(uv.y * 74.0) - 0.5) / 0.07, 2.0)) * step(0.78, lineH);
   col += uC.rgb * nline * (0.10 + 0.22 * glitch);
 
+  // 同步带：指针所在行被锁成一整条横贯画面的跟踪带——带内信号重新同步，
+  // 没有撕裂、色散、色块与噪点，只留压暗降饱和的平稳底图，正好在带里读字
+  float halfH = 0.176;
+  float syncD = abs(uv.y - uMouse.y) - halfH;
+  float readM = 1.0 - smoothstep(-0.010, 0.010, syncD);
+  vec3 calmArt = baseArt(uv, t);
+  calmArt = mix(vec3(luma(calmArt)), calmArt, 0.26);
+  calmArt = mix(uDeep.rgb * 0.94, calmArt, 0.24);
+  col = mix(col, calmArt, readM);
+
+  // 跟踪带：上下两条细亮线贯穿整屏，带外柔光，随故障脉冲轻微闪烁；按下时更亮
+  float fw = 0.0034;
+  float edgeM = exp(-pow(syncD / fw, 2.0));
+  float haloM = exp(-max(syncD, 0.0) / 0.034) * (1.0 - readM);
+  float flick = 0.70 + 0.30 * step(0.16, hash11(floor(t * 11.0) + 3.0));
+  vec3 frameCol = mix(uC.rgb, vec3(1.0), 0.35);
+  col += frameCol * edgeM * (0.58 + 0.22 * uForce) * flick;
+  col += frameCol * haloM * (0.07 + 0.15 * glitch);
+
   // 边缘暗角与胶片颗粒
   col *= 1.0 - 0.32 * dot(vUv - 0.5, vUv - 0.5);
   col += grain(vUv * uRes);
@@ -2404,8 +2647,11 @@ void main() {
 }
 `;
 
-  /* 25 · 点阵 LED MATRIX */
-  const MATRIX_FRAG = HEAD + EXTRA_BASE + `
+  /* ======================================================================
+   * 24 · 晶点 CRYSTAL DOTS
+   * ==================================================================== */
+
+  var MATRIX_FRAG = HEAD + BASE + `
 uniform vec4 uDeep;
 uniform vec4 uA;
 uniform vec4 uB;
@@ -2433,9 +2679,10 @@ void main() {
   float v = 0.5 + 0.5 * (0.38 * w1 + 0.26 * w2 + 0.20 * w3 + 0.16 * w4);
   v = smoothstep(0.42, 0.66, v) * 0.85 + 0.15 * smoothstep(0.30, 0.80, 0.5 + 0.5 * w2);
 
+  // 指针像一枚磁石：把波纹推到身边围成一圈，圈心让给「局部息屏」的暗底
   float dm = length(p - mp);
-  v += 0.55 * exp(-pow((dm - 0.085) * 9.0, 2.0));
-  v += 0.28 * exp(-dm * dm * 9.0);
+  float pr = smoothstep(0.176, 0.196, dm);
+  v += pr * (0.58 * exp(-pow((dm - 0.215) * 9.0, 2.0)) + 0.22 * exp(-dm * dm * 9.0));
   v = clamp(v, 0.0, 1.2);
 
   float scanY = fract(t * 0.12);
@@ -2461,14 +2708,24 @@ void main() {
   col += uA.rgb * 0.05 * exp(-dot(p, p) * 3.0);
   col += uC.rgb * 0.10 * exp(-pow((uv.y - fract(t * 0.11 + 0.4)) * 34.0, 2.0));
 
+  // 局部息屏：指针附近的灯珠整片退到待机暗态——点阵格仍在，只是不再发光、不再闪动，
+  // 露出一块带网格肌理的安静暗底供读字
+  float dCell = length(p - mp);
+  float calm = 1.0 - smoothstep(0.172, 0.180, dCell);
+  vec3 idleCol = uDeep.rgb * 0.94 + mix(uB.rgb, uDeep.rgb, 0.32) * dotMask * (0.30 + 0.06 * hash21(id + 4.7));
+  col = mix(col, idleCol, calm);
+
   col *= 1.0 - 0.32 * dot(vUv - 0.5, vUv - 0.5);
   col += grain(vUv * uRes);
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
 
-  /* 26 · 浮膜 SOAP FILM */
-  const SOAP_FILM_FRAG = HEAD + EXTRA_BASE + `
+  /* ======================================================================
+   * 18 · 浮膜 SOAP FILM
+   * ==================================================================== */
+
+  var SOAP_FILM_FRAG = HEAD + BASE + `
 uniform vec4 uDeep;
 uniform vec4 uA;
 uniform vec4 uB;
@@ -2517,463 +2774,158 @@ void main() {
   vec3 col = uDeep.rgb * 0.62 + film * 0.78;
   col = mix(col, uDeep.rgb * 0.26, holes * 0.94);
 
-  // 皂膜边框
-  float ex = min(uv.x, 1.0 - uv.x) * asp;
-  float ey = min(uv.y, 1.0 - uv.y);
-  float ed = min(ex, ey);
-  float mask = smoothstep(0.012, 0.060, ed);
-  float rim = exp(-pow((ed - 0.034) / 0.013, 2.0));
-  col = col * mask + uDeep.rgb * 0.22 * (1.0 - mask);
-  col += mix(uB.rgb, uC.rgb, 0.6) * rim * 0.45;
-
-  col *= 1.0 - 0.26 * dot(vUv - 0.5, vUv - 0.5);
+  // 满幅铺开：不加四周暗边与角部压暗，膜面直接延伸到视口边缘
   col += grain(vUv * uRes);
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
 
-  /* ---------- 场景定义 ---------- */
+  /* ======================================================================
+   * 25 · 点阵 DOT REPULSION
+   *   完整复刻 UI 库 N113「点阵排斥」的 Canvas2D 实现：
+   *   22px 六边错列点阵、半径 1.8px 灰点 #b9b4a6、指针 90px 内按距离斥力推开、
+   *   每帧位移 *0.9 回弹、推开后的点向 #1f3bd8 过渡并增至 2.7px。
+   *   原效果依赖逐点帧间位移状态，用 2D Canvas 逐帧迭代才能与 UI 库完全一致。
+   * ==================================================================== */
 
-  function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+  var reduceMq = (window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null);
 
-  var SCENES = [
-    {
-      id: 'aurora',
-      name: '极光',
-      en: 'AURORA',
-      desc: '夜幕下光幕轻摆，星子悬在湖面之上，极光随指尖的搅动呼吸般明灭。',
-      tags: ['极地', '幕布', '星野'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '极夜', accent: '#45eba5', colors: ['#020711', '#2fe08c', '#27a7e8', '#c8ffe4'] },
-        { name: '紫岚', accent: '#ff7fd0', colors: ['#06041a', '#ff5fbf', '#3ce6b0', '#ffe6ff'] },
-        { name: '冰岚', accent: '#66d9ff', colors: ['#020a16', '#3fd8ff', '#5f7dff', '#e4f7ff'] },
-        { name: '绯夜', accent: '#ff7d6e', colors: ['#0a0410', '#ff4f6d', '#ff9a5c', '#ffe2cf'] }
-      ],
-      fragment: AURORA_FRAG,
-      step: function (e) {
-        e.set('uBass', clamp01(0.14 + 0.05 * Math.sin(e.time * 0.27) + 0.55 * e.force));
+  function rgbCss(c) {
+    return 'rgb(' + Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255) + ',' + Math.round(c[2] * 255) + ')';
+  }
+
+  function dotRepelDraw(e) {
+    var ctx = e.ctx, st = e.state, W = e.w, H = e.h, dpr = e.dpr;
+    var cols = e.colors || [];
+    var bg = cols[0] || [0.945, 0.925, 0.882];   // #f1ece1
+    var dot = cols[1] || [0.725, 0.706, 0.651];  // #b9b4a6
+    var hot = cols[2] || [0.122, 0.231, 0.847];  // #1f3bd8
+    var gap = 22;
+
+    // 尺寸变化时重建点阵（与 UI 库 fit() 一致：错列排布）
+    if (!st.dots || st.w !== W || st.h !== H) {
+      st.w = W; st.h = H; st.dots = [];
+      for (var y = gap / 2; y < H + gap; y += gap) {
+        for (var x = gap / 2; x < W + gap; x += gap) {
+          st.dots.push({ ox: x + (Math.round(y / gap) % 2 ? gap / 2 : 0), oy: y, dx: 0, dy: 0 });
+        }
       }
-    },
-    {
-      id: 'nebula',
-      name: '星云',
-      en: 'NEBULA',
-      desc: '气体与尘埃在引力里缓慢翻涌，紫与粉的光晕深处藏着刚刚诞生的星。',
-      tags: ['深空', '流体', '星尘'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '紫星云', accent: '#b18cff', colors: ['#05030f', '#5b2be0', '#e03a8a', '#3ab7ff'] },
-        { name: '猎户座', accent: '#8fa8ff', colors: ['#04060f', '#2f5fd0', '#c93a6e', '#ffd9a0'] },
-        { name: '玫瑰', accent: '#ff7aa2', colors: ['#0b0309', '#c81e5c', '#ff6f91', '#ffe0ea'] },
-        { name: '翡翠', accent: '#4fe0b4', colors: ['#020a09', '#0e7d66', '#2fd6a4', '#ffe6a0'] },
-        { name: '马头', accent: '#ff7a4d', colors: ['#07030a', '#6a1b2e', '#e04a2e', '#ffc78a'] }
-      ],
-      fragment: NEBULA_FRAG
-    },
-    {
-      id: 'moon',
-      name: '月夜',
-      en: 'MOON',
-      desc: '月轮悬于薄云与水雾之上，远山沉睡，涟漪把碎银一层层推近岸边。',
-      tags: ['夜色', '倒影', '涟漪'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '霜月', accent: '#8fb4ff', colors: ['#040918', '#3f6fe0', '#7fa8ff', '#fff3d6'] },
-        { name: '赤月', accent: '#ff7a5c', colors: ['#0d0406', '#d8462e', '#ff7d55', '#ffe2c4'] },
-        { name: '鎏金', accent: '#ffc56b', colors: ['#070a14', '#d99442', '#ffcc7a', '#fff7e4'] },
-        { name: '青瓷', accent: '#66d8c4', colors: ['#03100f', '#2aa898', '#8fe0d0', '#f2fffa'] },
-        { name: '樱夜', accent: '#ff8fbb', colors: ['#0c0616', '#c050a8', '#ff9dc0', '#fff0f6'] }
-      ],
-      fragment: MOON_FRAG,
-      particles: 'moon',
-      step: function (e) {
-        e.set('uBass', clamp01(0.12 + 0.05 * Math.sin(e.time * 0.3) + 0.5 * e.force));
-        e.set('uDrops', e.drops);
+      st.ptr = { x: -999, y: -999 };
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = rgbCss(bg);
+    ctx.fillRect(0, 0, W, H);
+
+    var dots = st.dots, i, p, n = dots.length;
+
+    // 减少动态效果：只画静态点阵
+    if (reduceMq && reduceMq.matches) {
+      ctx.fillStyle = rgbCss(dot);
+      for (i = 0; i < n; i++) {
+        p = dots[i];
+        ctx.beginPath();
+        ctx.arc(p.ox, p.oy, 1.8, 0, 6.2832);
+        ctx.fill();
       }
-    },
-    {
-      id: 'lava',
-      name: '熔岩',
-      en: 'LAVA',
-      desc: '黑色玄武岩壳被缓慢撕裂，裂隙之下是流动的橙金色岩浆与心跳般的脉动。',
-      tags: ['地心', '裂隙', '热浪'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '熔金', accent: '#ff8a3d', colors: ['#0d0504', '#ff4d00', '#ffd24a', '#3a1208'] },
-        { name: '蓝焰', accent: '#5fc8ff', colors: ['#03060d', '#1f7dff', '#9ff0ff', '#0e1a2c'] },
-        { name: '碧焰', accent: '#4fe08e', colors: ['#040a06', '#19c26b', '#e8ff8a', '#0e2016'] },
-        { name: '血珀', accent: '#ff5a3d', colors: ['#0c0303', '#e02a1e', '#ff9a3c', '#33100e'] }
-      ],
-      fragment: LAVA_FRAG
-    },
-    {
-      id: 'ocean',
-      name: '深海',
-      en: 'OCEAN',
-      desc: '光从水面碎成摇曳的焦散落在渐深的蓝里，丁达尔光柱穿过悬浮的微尘。',
-      tags: ['水下', '焦散', '光柱'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '深海', accent: '#4fd6e8', colors: ['#01101f', '#0a4a6b', '#1686a8', '#c8fbff'] },
-        { name: '碧湾', accent: '#4fe0cc', colors: ['#02201d', '#0a7d78', '#27c8b0', '#e8fff6'] },
-        { name: '暮紫', accent: '#8f9bff', colors: ['#080a24', '#2a2f80', '#6a78e0', '#ffdff0'] },
-        { name: '珊瑚', accent: '#ff9a55', colors: ['#140806', '#5a2414', '#c25a2a', '#ffe2a8'] },
-        { name: '翡翠湖', accent: '#3fd090', colors: ['#02140e', '#0a4a30', '#1f9a6a', '#dcffe8'] }
-      ],
-      fragment: OCEAN_FRAG
-    },
-    {
-      id: 'ripple',
-      name: '波纹',
-      en: 'RIPPLE',
-      desc: '泳池般清透的水面，水珠定时坠落，焦散光网与涟漪一圈圈交叠，叶子随波漂移。',
-      tags: ['水波', '焦散', '落珠'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '清池', accent: '#6fe0ef', colors: ['#072c3d', '#17657f', '#4fb4cb', '#f0fdff'] },
-        { name: '碧湾', accent: '#5fe6d0', colors: ['#04302c', '#0e7a72', '#3fc9b8', '#e8fff6'] },
-        { name: '暮泳', accent: '#f08ac0', colors: ['#1b1030', '#5a2f7a', '#c06aa8', '#ffe0e8'] },
-        { name: '粉湖', accent: '#ff8fb0', colors: ['#3a0d22', '#8a2350', '#e06a90', '#fff0f4'] },
-        { name: '月池', accent: '#7f9cff', colors: ['#050a24', '#1a2a7a', '#3a5ad8', '#dfeeff'] }
-      ],
-      fragment: RIPPLE_FRAG,
-      particles: 'ripple',
-      step: function (e) {
-        e.set('uBass', clamp01(0.12 + 0.05 * Math.sin(e.time * 0.3) + 0.5 * e.force));
-        e.set('uDrops', e.drops);
-        e.set('uLeaves', e.leaves);
+      return;
+    }
+
+    var ptr = st.ptr;
+    if (e.inWin) {
+      ptr.x = e.rawX * W;
+      ptr.y = (1 - e.rawY) * H;
+    } else {
+      ptr.x = -999;
+      ptr.y = -999;
+    }
+
+    var step = e.dt > 0;   // 暂停时（dt=0）只重绘，不推进弹簧
+    var dr = dot[0] * 255, dg = dot[1] * 255, db = dot[2] * 255;
+    var hr = hot[0] * 255, hg = hot[1] * 255, hb = hot[2] * 255;
+
+    for (i = 0; i < n; i++) {
+      p = dots[i];
+      if (step) {
+        var x = p.ox + p.dx, y = p.oy + p.dy;
+        var vx = x - ptr.x, vy = y - ptr.y;
+        var dist = Math.sqrt(vx * vx + vy * vy);
+        if (dist < 90 && dist > 0.01) {
+          var f = (1 - dist / 90) * 2.4;
+          p.dx += vx / dist * f;
+          p.dy += vy / dist * f;
+        }
+        p.dx *= 0.9;
+        p.dy *= 0.9;
       }
-    },
-    {
-      id: 'silk',
-      name: '丝绸',
-      en: 'SILK',
-      desc: '层层叠叠的绸面在暗处翻折，金属光泽随褶皱滑动，鼠标轻搅便漾开一片。',
-      tags: ['绸缎', '褶皱', '流动'],
-      colors: ['uDeep', 'uC1', 'uC2', 'uC3', 'uC4'],
-      palettes: [
-        { name: '暮金', accent: '#f0c07a', colors: ['#1a0b10', '#6b2a24', '#d98a3a', '#e2555f', '#ffd9a0'] },
-        { name: '青金', accent: '#58c7e0', colors: ['#04171e', '#0d5563', '#b97a2c', '#df6a8b', '#58b7d8'] },
-        { name: '霜蓝', accent: '#9fc4f0', colors: ['#081426', '#1f3c6e', '#4b7bb5', '#8fb6e8', '#d8ecff'] },
-        { name: '松绿', accent: '#9fe0a8', colors: ['#06170f', '#15553a', '#a38b2c', '#d96f5a', '#a8e6b0'] },
-        { name: '紫夜', accent: '#c48aff', colors: ['#120a24', '#3a2470', '#a35cff', '#ff5fa2', '#ffe1a8'] }
-      ],
-      fragment: SILK_FRAG,
-      step: function (e) {
-        e.set('uBass', 0);
-        e.set('uHigh', 0.35 + 0.45 * e.force);
-        e.set('uPointer', [e.px, e.py, e.force, 0]);
-        e.set('uPull', [e.pullX, e.pullY]);
-      }
-    },
-    {
-      id: 'fog',
-      name: '烟雾',
-      en: 'FOG',
-      desc: '浓淡不一的雾团自下而上缓慢升腾，浮尘在光里明灭，像尚未显影的画面。',
-      tags: ['雾气', '噪波', '浮尘'],
-      colors: ['uDeep', 'uFog'],
-      palettes: [
-        { name: '夜雾', accent: '#8b9cff', colors: ['#050814', '#6b7cf0'] },
-        { name: '晨霭', accent: '#b8cce0', colors: ['#0c121c', '#9fb4cc'] },
-        { name: '松岚', accent: '#5fe0b0', colors: ['#03110d', '#3fbf94'] },
-        { name: '暮霭', accent: '#e08ab8', colors: ['#140a16', '#c06a9a'] },
-        { name: '赤岚', accent: '#e09a66', colors: ['#140a06', '#c07a4a'] }
-      ],
-      fragment: FOG_FRAG,
-      step: function (e) {
-        e.set('uBass', clamp01(0.12 + 0.05 * Math.sin(e.time * 0.27) + 0.55 * e.force));
-      }
-    },
-    {
-      id: 'bokeh',
-      name: '浮光',
-      en: 'BOKEH',
-      desc: '失焦的光斑在暗场里缓缓浮沉，像夏夜隔着泪眼看去的远处灯火。',
-      tags: ['光斑', '散景', '梦幻'],
-      colors: ['uDeep', 'uA', 'uB', 'uC', 'uD'],
-      palettes: [
-        { name: '夏夜', accent: '#ffbe7a', colors: ['#07060f', '#ff9a5c', '#ff5c8a', '#5ca8ff', '#ffd76a'] },
-        { name: '霓虹', accent: '#ff5fc0', colors: ['#07051a', '#ff3fa4', '#00e0ff', '#b06bff', '#ffe14d'] },
-        { name: '萤火', accent: '#c8f06a', colors: ['#04100a', '#d4ff6a', '#5fe6a8', '#ffd166', '#8fd8ff'] },
-        { name: '蓝调', accent: '#7ab8ff', colors: ['#040a18', '#5aa8ff', '#8f7aff', '#4fd6e8', '#ffd9a0'] },
-        { name: '樱雾', accent: '#ff9fbe', colors: ['#120812', '#ff9ab8', '#ff6a8a', '#c9a0ff', '#ffe0c8'] }
-      ],
-      fragment: BOKEH_FRAG
-    },
-    {
-      id: 'kaleido',
-      name: '万花筒',
-      en: 'KALEIDO',
-      desc: '六重镜像把流动的色彩折叠成不断旋转的宝石花纹，每一次呼吸都换一颗。',
-      tags: ['对称', '镜像', '宝石'],
-      colors: ['uDeep', 'uA', 'uB', 'uC', 'uD'],
-      palettes: [
-        { name: '红宝', accent: '#ffd166', colors: ['#08031a', '#ff2f7e', '#2ee6ff', '#ffd166', '#ffe9c4'] },
-        { name: '祖母绿', accent: '#4fe0a8', colors: ['#02120d', '#12b886', '#8fe388', '#ffd166', '#f4ffe0'] },
-        { name: '紫水晶', accent: '#b48aff', colors: ['#0a0420', '#8a5cff', '#ff6ad5', '#ffe1a8', '#f3e9ff'] },
-        { name: '蓝宝石', accent: '#5fa0ff', colors: ['#020a1e', '#2f6bff', '#2ee6ff', '#9ff0ff', '#eaf6ff'] },
-        { name: '琥珀', accent: '#ffb066', colors: ['#140606', '#ff6a3d', '#ffb347', '#ffe9a8', '#fff6e6'] }
-      ],
-      fragment: KALEIDO_FRAG
-    },
-    {
-      id: 'ink',
-      name: '水墨',
-      en: 'INK',
-      desc: '宣纸为底、朱印落款，墨在水中缓缓晕成游丝；轻移鼠标搅起涡流，按住拖拽便落笔成迹。',
-      tags: ['水中墨', '宣纸', '朱印'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '宣纸', accent: '#e0704f', light: true, colors: ['#ece5d6', '#16181c', '#8d8a84', '#b63a2b'] },
-        { name: '绢本', accent: '#c86a3a', light: true, colors: ['#e6d6b8', '#2a1c10', '#a08862', '#9c3a22'] },
-        { name: '青花', accent: '#4f86c6', light: true, colors: ['#eef1f4', '#122a4a', '#8aa0b8', '#b63a2b'] },
-        { name: '松烟', accent: '#4f9a8a', light: true, colors: ['#e4e8de', '#14241c', '#7d9488', '#b5452e'] },
-        { name: '夜宣', accent: '#e8704f', light: false, colors: ['#15171c', '#f0ede4', '#8b8e96', '#e0533a'] }
-      ],
-      fragment: INK_FRAG,
-      sim: 'ink',
-      simFragment: INK_SIM_FRAG
-    },
-    {
-      id: 'latent',
-      name: '隐现·噪点',
-      en: 'LATENT DITHER',
-      desc: '六色网格在暗场里缓慢游移，光带化作噪点扫过画面，像信号在深处忽明忽暗。',
-      tags: ['像素', '抖动', '噪点'],
-      colors: ['uBg', 'uBack', 'uFront', 'uC0', 'uC1', 'uC2', 'uC3', 'uC4', 'uC5'],
-      palettes: [
-        { name: '夜航', accent: '#7c8cff', colors: ['#050817', '#0e1740', '#4f6bff', '#2f46c8', '#7a5cff', '#18a6c9', '#e070f0', '#f59e0b', '#f472b6'] },
-        { name: '极光', accent: '#4fe0c0', colors: ['#030a12', '#0a2230', '#4fe0c0', '#1fb58a', '#2f8fd0', '#6a5fe0', '#d85fa8', '#e0b84a', '#35c8c0'] },
-        { name: '落日', accent: '#ff8a5c', colors: ['#0b0612', '#2a1228', '#ff8a5c', '#ff7a4a', '#e0457a', '#a85ce0', '#4f6fe0', '#ffc85a', '#ff5a6a'] },
-        { name: '苔原', accent: '#6fe0a8', colors: ['#04100c', '#0c2a1e', '#7fe0a0', '#3fb87a', '#8fd45a', '#2f8f8a', '#e0b84a', '#5a9fe0', '#d86a5a'] },
-        { name: '蓝晒', accent: '#7fb8ff', colors: ['#030918', '#0a1a3a', '#8fc4ff', '#3a6fe0', '#5fa0ff', '#2f8fd8', '#8f7aff', '#4fd0e0', '#c8dcff'] }
-      ],
-      fragment: LATENT_FRAG,
-      step: function (e) {
-        const t = e.time;
-        e.set('uTime', t * 0.16);
-        e.set('uMeshTime', t * 0.4);
-        e.set('uMeshZoom', 1.03);
-        e.set('uDistortion', 0.95);
-        e.set('uSwirl', 0.2);
-        e.set('uSat', 1.1);
-        e.set('uBri', 1.0);
-        e.set('uPx', 2.4);
-        e.set('uSmooth', 0);
-        e.set('uScale', e.ratio);
-        e.set('uGrainZoom', 1.02);
-        e.set('uOpacity', 0.62);
-        e.set('uOver', 0.35);
-      }
-    },
-    {
-      id: 'latentsoft',
-      name: '隐现·柔光',
-      en: 'LATENT SOFT',
-      desc: '同一张六色网格换上柔光，噪点退场，只剩呼吸般的明暗起伏。',
-      tags: ['柔光', '渐变', '网格'],
-      colors: ['uBg', 'uBack', 'uFront', 'uC0', 'uC1', 'uC2', 'uC3', 'uC4', 'uC5'],
-      palettes: [
-        { name: '柔粉', accent: '#c49bff', colors: ['#0a0618', '#1a1038', '#ff7ac8', '#6d5dfc', '#b06bff', '#ff5c8a', '#f59e0b', '#22c8c8', '#3b6bff'] },
-        { name: '晨光', accent: '#ffc9a0', colors: ['#0a0c18', '#1a2040', '#ffd9c0', '#ff9e8a', '#ffc46b', '#ffe6a8', '#9fd8e8', '#c8a8f0', '#ff8fb8'] },
-        { name: '青柠', accent: '#7fe6d0', colors: ['#04120f', '#0c2a2c', '#9fffe0', '#3fd8b0', '#5fc8ff', '#a8f08a', '#ffe08a', '#3f8fe0', '#ff9f7a'] },
-        { name: '珊瑚', accent: '#ff9a8a', colors: ['#10070c', '#2a1220', '#ffb0a0', '#ff6f6a', '#ffa24a', '#ffd08a', '#e05a9a', '#8a6fe0', '#4fb8d8'] }
-      ],
-      fragment: LATENT_FRAG,
-      step: function (e) {
-        const t = e.time;
-        e.set('uTime', t * 0.14);
-        e.set('uMeshTime', t * 0.34);
-        e.set('uMeshZoom', 1.035);
-        e.set('uDistortion', 0.9);
-        e.set('uSwirl', 0.15);
-        e.set('uSat', 1.12);
-        e.set('uBri', 1.0);
-        e.set('uPx', 2.4);
-        e.set('uSmooth', 1);
-        e.set('uScale', e.ratio);
-        e.set('uGrainZoom', 1.03);
-        e.set('uOpacity', 0.72);
-        e.set('uOver', 0.28);
-      }
-    },
-    {
-      id: 'papercut',
-      name: '樱',
-      en: 'SAKURA',
-      desc: '暖色落日衬着三层纸雕山峦，粉色樱瓣各自乘风、不紧不慢地斜斜飘落。',
-      tags: ['纸雕', '樱花', '落日'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '晚霞', accent: '#ffb27a', colors: ['#1d0f2e', '#2e1236', '#ffd9a0', '#ff8a5c'] },
-        { name: '晨曦', accent: '#ffab9a', colors: ['#14224a', '#2a3a68', '#ffe3c8', '#ff8f7e'] },
-        { name: '青岚', accent: '#6fe0c4', colors: ['#071a1c', '#123c3a', '#dcfff3', '#5fd6b4'] },
-        { name: '紫夜', accent: '#d09aff', colors: ['#0f0a24', '#2a1b52', '#ffe6f0', '#c98bff'] }
-      ],
-      fragment: PAPER_CUT_FRAG
-    },
-    {
-      id: 'contour',
-      name: '等高线',
-      en: 'CONTOUR',
-      desc: '一整幅缓缓流动的地形图，细灰线密密铺开；鼠标停在哪里，那里便隆起成最高峰。',
-      tags: ['等高线', '地形图', '极简'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '白纸', accent: '#5f8fa8', light: true, colors: ['#f7f6f3', '#141619', '#8f959b', '#ecebe6'] },
-        { name: '墨黑', accent: '#d8dde3', light: false, colors: ['#07090b', '#f4f3ef', '#484d54', '#111417'] },
-        { name: '米黄', accent: '#b08a52', light: true, colors: ['#f2e9d8', '#2a2018', '#a3947c', '#e6d9bf'] },
-        { name: '蓝图', accent: '#6fb0e8', light: false, colors: ['#0d2742', '#dbeaff', '#5f8fc4', '#123a5c'] }
-      ],
-      fragment: CONTOUR_FRAG
-    },
-    {
-      id: 'opart',
-      name: '欧普',
-      en: 'OP ART',
-      desc: '黑白条纹忽粗忽细、游走扭曲，时而竖直、时而横流，像一幅会呼吸的视错觉。',
-      tags: ['视错觉', '条纹', '黑白'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '黑白', accent: '#f2efe6', light: true, colors: ['#f2f1ec', '#111214', '#c9c8c2', '#e6e4dd'] },
-        { name: '朱砂', accent: '#e0785a', light: true, colors: ['#f5e8d7', '#2a0f0c', '#d9a08c', '#efe0cc'] },
-        { name: '靛蓝', accent: '#6f9fe0', light: true, colors: ['#e9f0f7', '#0c1a33', '#9fb7d6', '#dbe6f2'] },
-        { name: '苔绿', accent: '#8fbf6a', light: true, colors: ['#eef2e2', '#14200f', '#a9bf8f', '#dfe8cf'] }
-      ],
-      fragment: OPART_FRAG
-    },
-    {
-      id: 'field',
-      name: '磁场',
-      en: 'FIELD',
-      desc: '一枚炽亮的磁极居中，磁感线成圆族向外铺开；指针是另一枚更小、更弱的磁极，两团磁力线自然融成一体。',
-      tags: ['磁场', '磁力线', '脉冲'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '冷青', accent: '#62d8ff', colors: ['#05060e', '#4fd2ff', '#eaffff', '#ff8a5c'] },
-        { name: '紫电', accent: '#b18cff', colors: ['#0a0616', '#b18cff', '#f3eaff', '#ff5fa2'] },
-        { name: '熔金', accent: '#ffb85c', colors: ['#0e0703', '#ffb347', '#fff3d6', '#ff5a3c'] },
-        { name: '翡翠', accent: '#4fe0b0', colors: ['#03110d', '#3fe0a8', '#eafff6', '#ffd166'] }
-      ],
-      fragment: FIELD_FRAG
-    },
-    {
-      id: 'halftone',
-      name: '半调',
-      en: 'HALFTONE',
-      desc: '橙红与墨黑两层网点错位套印，密度随波场起伏；指针停在哪里，那里的波点就轻轻让开。',
-      tags: ['网点', '印刷', '双色'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '橙红', accent: '#ef6a45', light: true, colors: ['#f1ebdc', '#15161a', '#ef6a45', '#fff7e8'] },
-        { name: '蓝晒', accent: '#4f8fff', light: true, colors: ['#e9eff5', '#0f1a2a', '#2f6fed', '#f5faff'] },
-        { name: '波普', accent: '#f05a96', light: true, colors: ['#f4e9e9', '#1c1016', '#e23d7a', '#fff3f6'] },
-        { name: '苔绿', accent: '#7fbf4e', light: true, colors: ['#eef0e2', '#141a10', '#5f8f3e', '#f8fbe9'] }
-      ],
-      fragment: HALFTONE_FRAG
-    },
-    {
-      id: 'plexus',
-      name: '脉络',
-      en: 'PLEXUS',
-      desc: '发光节点像神经元般漂移，邻近便以细丝相连，信号沿纤维缓缓传导；指针掠过，又散开一批微光。',
-      tags: ['神经', '脉冲', '节点'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '神经蓝', accent: '#6fc8ff', colors: ['#060a18', '#46c8ff', '#e8f6ff', '#7a6bff'] },
-        { name: '洋红', accent: '#ff6fb0', colors: ['#100514', '#ff5fa2', '#ffe6f2', '#8a5cff'] },
-        { name: '翡翠', accent: '#45e6aa', colors: ['#03120e', '#35e0a1', '#e9fff4', '#ffd166'] },
-        { name: '琥珀', accent: '#ffb35c', colors: ['#120a04', '#ffab4a', '#fff1dc', '#ff5f6d'] }
-      ],
-      fragment: PLEXUS_FRAG
-    },
-    {
-      id: 'blackhole',
-      name: '黑洞',
-      en: 'BLACK HOLE',
-      desc: '漆黑的事件视界外，橙金吸积盘被引力折成上下两道弧光；指针上下改俯仰，左右调远近。',
-      tags: ['引力透镜', '吸积盘', '光线步进'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '金橙', accent: '#ffb066', colors: ['#03040b', '#ff9a3c', '#fff1d6', '#6f8cff'] },
-        { name: '冰蓝', accent: '#6fc0ff', colors: ['#020610', '#57b8ff', '#f2fbff', '#a66bff'] },
-        { name: '紫焰', accent: '#ff6fb8', colors: ['#07030f', '#ff5fa8', '#ffe6f2', '#5fd8ff'] },
-        { name: '翠焰', accent: '#4fe6a8', colors: ['#020c0a', '#39e0a0', '#f0fff8', '#ffd166'] }
-      ],
-      fragment: BLACKHOLE_FRAG
-    },
-    {
-      id: 'giants',
-      name: '巨行星',
-      en: 'GIANTS',
-      desc: '真实影像里的土星与木星从画面上下缘探出弧面，永远看不完整；指针上下改占比，左右让它们错身而过。',
-      tags: ['土星', '木星', '深空'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '经典', accent: '#e6cf9e', colors: ['#05060e', '#e6cf9e', '#d48752', '#fff4dd'] },
-        { name: '冰蓝', accent: '#a8d0f0', colors: ['#030712', '#b8d8ee', '#6f9fd0', '#f2fbff'] },
-        { name: '紫霞', accent: '#d8a8ee', colors: ['#0a0514', '#e3c2ee', '#b06ad6', '#ffeef8'] },
-        { name: '翡翠', accent: '#a8e6c0', colors: ['#04100d', '#bfe3c2', '#4fa37c', '#f0fff2'] }
-      ],
-      fragment: GIANTS_FRAG,
-      textures: { uSaturnTex: window.SATURN_TEXTURE_SRC || '', uJupiterTex: window.JUPITER_TEXTURE_SRC || '' }
-    },
-    {
-      id: 'lunar',
-      name: '月相',
-      en: 'LUNAR PHASE',
-      desc: '一轮放大的巨月沉在画面下缘，只露出大半个弧面；左右拨动鼠标，月相便由满而亏，静静流转。',
-      tags: ['月相', '满月', '深空'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '银月', accent: '#a9c2e8', colors: ['#04060f', '#dfe6f3', '#ffffff', '#7c9be0'] },
-        { name: '暖金', accent: '#f0d0a0', colors: ['#08060c', '#f0dcb6', '#fff8ea', '#c98a52'] },
-        { name: '青瓷', accent: '#a8d8d8', colors: ['#03090d', '#cfe2df', '#f4ffff', '#5fb0b8'] },
-        { name: '暮红', accent: '#f0a888', colors: ['#0b0508', '#f0d2c2', '#fff0e6', '#e0724e'] }
-      ],
-      fragment: LUNAR_FRAG,
-      textureUniform: 'uMoonTex',
-      textureSrc: window.MOON_TEXTURE_SRC || ''
-    },
-    {
-      id: 'bluemarble',
-      name: '蓝星',
-      en: 'BLUE PLANET',
-      desc: '真实地球从画面下缘探出弧面；指针上下缩放星球，左右拨动自转，居中时几乎静止，云层与城市灯火随之流转。',
-      tags: ['地球', '云层', '夜灯'],
-      colors: ['uDeep', 'uA', 'uB', 'uC'],
-      palettes: [
-        { name: '蔚蓝', accent: '#68b8ff', colors: ['#030712', '#7cc2ff', '#2f6fd8', '#e8f6ff'] },
-        { name: '极夜', accent: '#9aa8ff', colors: ['#02040e', '#a8b6ff', '#4d5bc8', '#edf0ff'] },
-        { name: '暮金', accent: '#ffb370', colors: ['#0a060c', '#ffc088', '#d2784c', '#fff0dc'] },
-        { name: '青碧', accent: '#62e0d4', colors: ['#030c10', '#7ce8dc', '#3a9c9c', '#e6fffb'] }
-      ],
-      fragment: BLUE_MARBLE_FRAG,
-      textures: {
-        uEarthDayTex: window.EARTH_DAY_TEX_SRC || '',
-        uEarthNightTex: window.EARTH_NIGHT_TEX_SRC || '',
-        uEarthCloudsTex: window.EARTH_CLOUDS_TEX_SRC || ''
-      },
-      repeatTextures: ['uEarthDayTex', 'uEarthNightTex', 'uEarthCloudsTex'],
-      step: function (e) {
-        var st = e.state;
-        if (st.spin === undefined) st.spin = 0;
-        /* 水平位置 -> 自转角速度：中间近乎停滞，越靠两侧越快（1.7 次幂让中心更"粘"） */
-        var s = (e.mouseX - 0.5) * 2;
-        var spd = (s < 0 ? -1 : 1) * Math.pow(Math.abs(s), 1.7) * 0.26;
-        /* 积分而非直接乘 uTime：变速时经度连续，不会跳帧 */
-        st.spin = (st.spin + spd * e.dt) % 6.2831853;
-        e.set('uSpin', st.spin);
-      }
-    },
+      var m = Math.min(1, Math.sqrt(p.dx * p.dx + p.dy * p.dy) / 18);
+      ctx.beginPath();
+      ctx.fillStyle = 'rgb(' + Math.round(dr + (hr - dr) * m) + ',' + Math.round(dg + (hg - dg) * m) + ',' + Math.round(db + (hb - db) * m) + ')';
+      ctx.arc(p.ox + p.dx, p.oy + p.dy, 1.8 + m * 0.9, 0, 6.2832);
+      ctx.fill();
+    }
+  }
+
+  /* ======================================================================
+   * 26 · 棋盘 CHECKERBOARD
+   *   纹样与 UI 库 N037「棋盘格」逐像素一致并铺满整屏：conic-gradient 2×2
+   *   方块（tile = clamp(40px, 11vw, 72px)，每格 36px），左上角为浅格，
+   *   硬边方块带约 1 像素抗锯齿；画面静止，仅指针附近一小圈做放大镜
+   *   （高斯衰减，有效半径约 0.14，中心放大 2.8 倍，边缘平滑还原）。
+   * ==================================================================== */
+
+  var CHECKER_FRAG = HEAD + BASE + `
+uniform vec4 uDeep;   // 底色占位（配色列表兼容）
+uniform vec4 uA;      // 深格
+uniform vec4 uB;      // 浅格
+uniform vec4 uC;      // 强调色（保留）
+uniform float uRatio; // 绘制缓冲像素 / CSS 像素
+uniform float uHover; // 指针在窗口内的平滑权重
+
+void main() {
+  float asp = uRes.x / uRes.y;
+
+  vec2 css = uRes / max(uRatio, 0.01);     // CSS 像素尺寸
+  vec2 P = (vUv - 0.5) * vec2(asp, 1.0);   // 高度归一化屏幕坐标（y 向上）
+  vec2 M = (uMouse - 0.5) * vec2(asp, 1.0);
+
+  // ---- 指针放大镜：仅指针附近一小圈放大，其余画面保持静止 ----
+  vec2 d = P - M;
+  float r2 = dot(d, d);
+  float R = 0.140;
+  float fall = exp(-r2 / (R * R) * 4.0) * uHover;   // 高斯衰减，有效直径约 0.28
+  float mag = 0.64 + 0.06 * uForce;
+  float s = 1.0 - mag * fall;              // 局部缩放因子（越小放大越强）
+  vec2 Pw = M + d * s;                     // 中心放大 1/(1-mag) ≈ 2.8 倍
+
+  // ---- 棋盘：UI 库 N037 conic-gradient 2×2 平铺，左上角浅格，铺满整屏 ----
+  float tile = clamp(css.x * 0.11, 40.0, 72.0);
+  float cell = tile * 0.5;
+  vec2 pxw = css * 0.5 + Pw * css.y;            // 屏幕 CSS 像素（左下原点）
+  vec2 gp = vec2(pxw.x, css.y - pxw.y) / cell;  // 左上原点，单位为格
+  vec2 ip = floor(gp);
+  vec2 fp = gp - ip;
+  float parity = mod(ip.x + ip.y, 2.0);         // 0 = 浅格(uB)，1 = 深格(uA)
+
+  // 硬边方块 + 约 1 缓冲像素抗锯齿（按局部缩放把格内距离换算成缓冲像素）
+  vec2 dPx = min(fp, 1.0 - fp) * cell * max(uRatio, 0.01) / max(s, 1e-3);
+  float cov = clamp(min(dPx.x, dPx.y) + 0.5, 0.0, 1.0);
+  vec3 cSelf = (parity < 0.5) ? uB.rgb : uA.rgb;
+  vec3 cOthr = (parity < 0.5) ? uA.rgb : uB.rgb;
+  vec3 col = mix(cOthr, cSelf, cov);
+
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
+  EXTRA.push(
     {
       id: 'glitch',
+      cat: '材质',
       name: '故障',
       en: 'GLITCH',
-      desc: '铬色流体画面被磁带式故障反复撕开：错位色块、红蓝通道分离与滚动的雪花条；指针压在哪一行，哪一行就扭曲得更厉害。',
-      tags: ['故障艺术', '色散', '扫描线'],
+      desc: '铬色流体画面被磁带式故障反复撕开：错位色块、红蓝通道分离与滚动的雪花条；指针停在哪一行，哪一行就被锁成一整条横贯画面的跟踪带，带内信号重新同步，留出一条平稳暗底供读字。',
+      tags: ['故障艺术', '跟踪带', '扫描线'],
       colors: ['uDeep', 'uA', 'uB', 'uC'],
       palettes: [
         { name: '信号错乱', accent: '#ff4f8a', colors: ['#050510', '#ff2a6d', '#05d9e8', '#f9f871'] },
@@ -2985,10 +2937,11 @@ void main() {
     },
     {
       id: 'ledmatrix',
-      name: '点阵',
-      en: 'LED MATRIX',
-      desc: '一整面发光二极管屏上，波纹从中心一圈圈推向外沿，色彩由低处的蓝紫渐变到高处的暖白；指针是一枚磁石，所到之处灯珠被唤醒成环。',
-      tags: ['点阵屏', '灯珠', '波纹'],
+      cat: '几何',
+      name: '晶点',
+      en: 'CRYSTAL DOTS',
+      desc: '一整面发光二极管屏上，波纹从中心一圈圈推向外沿，色彩由低处的蓝紫渐变到高处的暖白；指针是一枚磁石，所到之处灯珠整片退到待机暗态、波纹被推到圈外，只留点阵暗底供读字。',
+      tags: ['点阵屏', '局部息屏', '灯珠'],
       colors: ['uDeep', 'uA', 'uB', 'uC'],
       palettes: [
         { name: '琥珀点阵', accent: '#ffb04a', colors: ['#0a0602', '#ff9a2a', '#7a3a10', '#fff0c0'] },
@@ -3000,6 +2953,7 @@ void main() {
     },
     {
       id: 'soapfilm',
+      cat: '材质',
       name: '浮膜',
       en: 'SOAP FILM',
       desc: '一层被撑开的皂膜缓缓流动，厚度起伏让光在薄膜上下表面干涉出虹彩流纹，薄处破成深色空洞；指尖按上去会荡开一圈厚度涟漪。',
@@ -3013,7 +2967,60 @@ void main() {
       ],
       fragment: SOAP_FILM_FRAG
     },
-  ];
+    {
+      id: 'dotrepel',
+      cat: '几何',
+      name: '点阵',
+      en: 'DOT REPULSION',
+      kind: '2d',
+      desc: '浅米色纸面上铺着一层稀疏的灰色小点，按 22px 间距错列排开；指针划过时，90px 半径内的点被推开、由灰转蓝，越靠近指针推得越远、个头也越大，移开后按 0.9 的弹簧系数缓缓回位，像按下一张有弹性的膜。',
+      tags: ['点阵', '弹性膜', '指针排斥'],
+      colors: ['uBg', 'uDot', 'uHot'],
+      palettes: [
+        { name: '原版', accent: '#1f3bd8', light: true, colors: ['#f1ece1', '#b9b4a6', '#1f3bd8'] },
+        { name: '墨夜', accent: '#8fb6ff', colors: ['#0d0f16', '#3c4252', '#8fb6ff'] },
+        { name: '苔绿', accent: '#0c8f74', light: true, colors: ['#eef3ec', '#a9bdaf', '#0c8f74'] },
+        { name: '暖砂', accent: '#c9432a', light: true, colors: ['#f4ebdc', '#c8b091', '#c9432a'] }
+      ],
+      draw2d: dotRepelDraw
+    },
+    {
+      id: 'checker',
+      cat: '几何',
+      name: '棋盘',
+      en: 'CHECKERBOARD',
+      desc: '与 UI 库同款的棋盘格：米白与墨黑相间，按 clamp(40px, 11vw, 72px) 的 2×2 方块硬边平铺满整个画面（桌面端一格 36px，左上角为浅格）；画面本身静止不动，只有指针附近一小圈像放大镜，把格子放大到两倍多，移开后缓缓恢复原状。',
+      tags: ['棋盘格', '放大镜', '局部扭曲'],
+      colors: ['uDeep', 'uA', 'uB', 'uC'],
+      palettes: [
+        { name: '原版', accent: '#e5572e', light: true, colors: ['#f1eadb', '#16151a', '#f1eadb', '#e5572e'] },
+        { name: '暗夜', accent: '#ff4d5e', colors: ['#0b0d14', '#0b0d14', '#e8e2d4', '#ff4d5e'] },
+        { name: '薄荷', accent: '#ff7a59', light: true, colors: ['#e6f1ea', '#123028', '#e6f1ea', '#ff7a59'] },
+        { name: '赤陶', accent: '#1f6f5c', light: true, colors: ['#f6e8d5', '#7a2e1c', '#f6e8d5', '#1f6f5c'] }
+      ],
+      fragment: CHECKER_FRAG,
+      step: function (e) {
+        var st = e.state;
+        if (st.h === undefined) st.h = e.inWin ? 1 : 0;
+        var dt = Math.min(e.dt, 0.05);
+        st.h += ((e.inWin ? 1 : 0) - st.h) * Math.min(1, dt * 6);
+        e.set('uRatio', e.ratio);
+        e.set('uHover', st.h);
+      }
+    }
+  );
 
-  window.SCENES = SCENES;
+  if (window.SCENES) {
+    window.SCENES = window.SCENES.concat(EXTRA.splice(0, EXTRA.length));
+
+    /* 按分类重排：天体 → 风景 → 材质 → 几何（同类内保持原有顺序），编号随数组顺序重排为 01-26 */
+    var CAT_ORDER = ['天体', '风景', '材质', '几何'];
+    window.SCENES.sort(function (a, b) {
+      var ia = CAT_ORDER.indexOf(a.cat);
+      var ib = CAT_ORDER.indexOf(b.cat);
+      if (ia < 0) ia = CAT_ORDER.length;
+      if (ib < 0) ib = CAT_ORDER.length;
+      return ia - ib;
+    });
+  }
 })();
